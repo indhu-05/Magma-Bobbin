@@ -90,11 +90,46 @@ body {
 @keyframes panelReveal {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(14px) scale(0.97);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes seamPipLock {
+  0% {
+    transform: scale(1.26);
+    box-shadow: 0 0 18px rgba(255, 212, 133, 0.85);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 8px rgba(255, 180, 92, 0.28);
+  }
+}
+
+@keyframes statusSealPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-18deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes criticalBorderPulse {
+  0%, 100% {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 58, 34, 0.25);
+  }
+  50% {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 58, 34, 0.52);
   }
 }
 
@@ -198,24 +233,37 @@ body {
   padding: calc(var(--hud-inset) + 6px);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-6px);
   transition:
     opacity var(--t-med),
-    transform var(--t-med),
     visibility 0s linear var(--t-med),
     filter var(--t-med);
+}
+
+.hud-bar--top {
+  transform: translateY(-14px);
+  transition: transform 280ms var(--ease-out);
+}
+
+.hud-bar--bottom {
+  transform: translateY(14px);
+  transition: transform 280ms var(--ease-out);
 }
 
 body[data-state="stage"] .hud-area,
 body[data-state="overlay"] .hud-area {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
   transition:
     opacity var(--t-med),
-    transform var(--t-med),
     visibility 0s linear 0s,
     filter var(--t-med);
+}
+
+body[data-state="stage"] .hud-bar--top,
+body[data-state="stage"] .hud-bar--bottom,
+body[data-state="overlay"] .hud-bar--top,
+body[data-state="overlay"] .hud-bar--bottom {
+  transform: translateY(0);
 }
 
 body[data-state="overlay"] .hud-area {
@@ -257,6 +305,10 @@ body[data-state="overlay"] .hud-area {
   gap: 4px;
   padding: 8px 14px;
   min-height: 52px;
+  transition:
+    border-color var(--t-fast),
+    box-shadow var(--t-fast),
+    transform var(--t-fast);
 }
 
 .hud-pod--level {
@@ -309,7 +361,7 @@ body[data-state="overlay"] .hud-area {
 
 .hud-pod--tension[data-tension-level="critical"] {
   border-color: rgba(255, 86, 62, 0.78);
-  box-shadow: 0 0 22px rgba(214, 42, 22, 0.35);
+  animation: criticalBorderPulse 1.15s ease-in-out infinite;
 }
 
 .hud-pod--progress {
@@ -357,7 +409,8 @@ body[data-state="overlay"] .hud-area {
     background var(--t-fast),
     border-color var(--t-fast),
     color var(--t-fast),
-    box-shadow var(--t-fast);
+    box-shadow var(--t-fast),
+    transform var(--t-fast);
 }
 
 .seam-pip--active {
@@ -365,12 +418,14 @@ body[data-state="overlay"] .hud-area {
   background: rgba(255, 148, 54, 0.16);
   border-color: rgba(255, 148, 54, 0.6);
   box-shadow: 0 0 10px rgba(255, 134, 46, 0.25);
+  transform: translateY(-1px);
 }
 
 .seam-pip--completed {
   color: #180e07;
   background: linear-gradient(135deg, #ffd485, #ff9436);
   border-color: rgba(255, 212, 133, 0.85);
+  animation: seamPipLock 360ms var(--ease-out);
 }
 
 .seam-pip--incorrect {
@@ -497,7 +552,8 @@ body[data-state="overlay"] .hud-area {
   box-shadow: 0 0 14px rgba(255, 46, 26, 0.65);
 }
 
-/* Pause Button */
+/* Pause & Mute Controls */
+.hud-mute-btn,
 .hud-pause-btn {
   pointer-events: auto;
   appearance: none;
@@ -519,15 +575,76 @@ body[data-state="overlay"] .hud-area {
   transition:
     transform var(--t-fast),
     border-color var(--t-fast),
-    box-shadow var(--t-fast);
+    box-shadow var(--t-fast),
+    color var(--t-fast),
+    opacity var(--t-fast);
 }
 
+.hud-mute-btn {
+  padding: 0 13px;
+  border-color: var(--basalt-border-soft);
+}
+
+.hud-mute-btn.is-muted {
+  color: var(--text-muted);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.hud-mute-btn:hover,
+.hud-mute-btn:focus-visible,
 .hud-pause-btn:hover,
 .hud-pause-btn:focus-visible {
   outline: none;
   border-color: var(--lava-amber);
   box-shadow: 0 0 18px var(--lava-glow);
   transform: translateY(-1px);
+}
+
+.hud-mute-btn__icon {
+  position: relative;
+  width: 14px;
+  height: 12px;
+}
+
+.hud-mute-btn__icon::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 5px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--lava-gold);
+  box-shadow: 2px 0 0 0 var(--lava-gold);
+  clip-path: polygon(0 20%, 45% 20%, 100% 0, 100% 100%, 45% 80%, 0 80%);
+}
+
+.hud-mute-btn__icon::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 1px;
+  width: 6px;
+  height: 10px;
+  border-right: 2px solid var(--lava-amber);
+  border-radius: 0 8px 8px 0;
+  transition: opacity var(--t-fast), transform var(--t-fast);
+}
+
+.hud-mute-btn.is-muted .hud-mute-btn__icon::before {
+  background: var(--text-muted);
+  box-shadow: 2px 0 0 0 var(--text-muted);
+}
+
+.hud-mute-btn.is-muted .hud-mute-btn__icon::after {
+  right: 2px;
+  top: -1px;
+  width: 2px;
+  height: 14px;
+  border-right: none;
+  border-radius: 2px;
+  background: #ff6e54;
+  transform: rotate(38deg);
 }
 
 .hud-pause-btn__bars {
@@ -629,19 +746,24 @@ body[data-state="overlay"] .hud-area {
   padding: clamp(14px, 3vw, 32px);
   background: radial-gradient(circle at 50% 45%, rgba(16, 13, 20, 0.45), rgba(6, 5, 9, 0.82));
   backdrop-filter: blur(6px);
+  opacity: 1;
+  transform: scale(1);
   visibility: visible;
   transition:
-    opacity var(--t-med),
+    opacity 280ms var(--ease-out),
+    transform 280ms var(--ease-out),
     visibility 0s linear 0s;
 }
 
 body[data-state="stage"] .menu-area {
   opacity: 0;
+  transform: scale(1.018);
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity var(--t-med),
-    visibility 0s linear var(--t-med);
+    opacity 240ms var(--ease-out),
+    transform 240ms var(--ease-out),
+    visibility 0s linear 240ms;
 }
 
 .panel {
@@ -659,7 +781,11 @@ body[data-state="stage"] .menu-area {
 }
 
 .panel.is-active {
-  animation: panelReveal 240ms var(--ease-out);
+  animation: panelReveal 280ms var(--ease-out);
+}
+
+.panel.is-active .status-seal {
+  animation: statusSealPop 420ms var(--ease-out);
 }
 
 .panel__surface {
@@ -1367,6 +1493,7 @@ body.reduced-motion *::after {
     min-height: 46px;
   }
 
+  .hud-mute-btn,
   .hud-pause-btn {
     min-height: 46px;
   }
@@ -1411,6 +1538,7 @@ body.reduced-motion *::after {
     min-width: 82px;
   }
 
+  .hud-mute-btn__label,
   .hud-pause-btn__label {
     display: none;
   }

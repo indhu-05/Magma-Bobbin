@@ -526,6 +526,420 @@
   };
 
   /**
+   * Procedural Web Audio synthesizer for thread winding, bobbin locks, magma ambience, and UI cues.
+   */
+  class SoundEngine {
+    constructor(enabled = true) {
+      this.enabled = Boolean(enabled);
+      this.ctx = null;
+      this.masterGain = null;
+      this.ambienceGain = null;
+      this.ambienceFilter = null;
+      this.sfxGain = null;
+      this.motionOsc = null;
+      this.motionFilter = null;
+      this.motionGain = null;
+      this.noiseBuffer = null;
+      this.ambienceStarted = false;
+      this.cooldowns = {};
+      this._nextBubbleAt = 0;
+    }
+
+    unlock() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+
+      if (!this.ctx) {
+        try {
+          this.ctx = new AudioCtx();
+          const compressor = this.ctx.createDynamicsCompressor();
+          compressor.threshold.value = -16;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.enabled ? 0.72 : 0;
+
+          this.ambienceGain = this.ctx.createGain();
+          this.ambienceGain.gain.value = 0.0001;
+
+          this.sfxGain = this.ctx.createGain();
+          this.sfxGain.gain.value = 0.85;
+
+          this.ambienceGain.connect(this.masterGain);
+          this.sfxGain.connect(this.masterGain);
+          this.masterGain.connect(compressor);
+          compressor.connect(this.ctx.destination);
+
+          this.noiseBuffer = this._createNoiseBuffer(2.0);
+          this._startContinuousLayers();
+        } catch (_) {
+          this.ctx = null;
+          return;
+        }
+      }
+
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.setMuted(!this.enabled);
+    }
+
+    setMuted(muted) {
+      this.enabled = !muted;
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, now, 0.035);
+      if (muted && this.motionGain) {
+        this.motionGain.gain.setTargetAtTime(0, now, 0.025);
+      }
+    }
+
+    _createNoiseBuffer(seconds) {
+      const rate = this.ctx.sampleRate;
+      const length = Math.max(1, Math.floor(rate * seconds));
+      const buffer = this.ctx.createBuffer(1, length, rate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < length; i += 1) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.04 * white) / 1.04;
+        data[i] = Math.max(-1, Math.min(1, lastOut * 2.8));
+      }
+      return buffer;
+    }
+
+    _startContinuousLayers() {
+      if (this.ambienceStarted || !this.ctx || !this.noiseBuffer) return;
+      this.ambienceStarted = true;
+      const now = this.ctx.currentTime;
+
+      const rumbleNoise = this.ctx.createBufferSource();
+      rumbleNoise.buffer = this.noiseBuffer;
+      rumbleNoise.loop = true;
+
+      this.ambienceFilter = this.ctx.createBiquadFilter();
+      this.ambienceFilter.type = 'bandpass';
+      this.ambienceFilter.frequency.setValueAtTime(160, now);
+      this.ambienceFilter.Q.value = 1.25;
+
+      const subOsc = this.ctx.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(50, now);
+      const subGain = this.ctx.createGain();
+      subGain.gain.value = 0.24;
+
+      const lfo = this.ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.16;
+      const lfoGain = this.ctx.createGain();
+      lfoGain.gain.value = 38;
+      lfo.connect(lfoGain);
+      lfoGain.connect(this.ambienceFilter.frequency);
+
+      rumbleNoise.connect(this.ambienceFilter);
+      this.ambienceFilter.connect(this.ambienceGain);
+      subOsc.connect(subGain);
+      subGain.connect(this.ambienceGain);
+
+      rumbleNoise.start(now);
+      subOsc.start(now);
+      lfo.start(now);
+
+      this.motionOsc = this.ctx.createOscillator();
+      this.motionOsc.type = 'triangle';
+      this.motionOsc.frequency.setValueAtTime(180, now);
+
+      this.motionFilter = this.ctx.createBiquadFilter();
+      this.motionFilter.type = 'bandpass';
+      this.motionFilter.frequency.setValueAtTime(420, now);
+      this.motionFilter.Q.value = 1.9;
+
+      this.motionGain = this.ctx.createGain();
+      this.motionGain.gain.setValueAtTime(0, now);
+
+      this.motionOsc.connect(this.motionFilter);
+      this.motionFilter.connect(this.motionGain);
+      this.motionGain.connect(this.sfxGain);
+      this.motionOsc.start(now);
+    }
+
+    _canPlay(key, minGapMs) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return false;
+      const nowMs = performance.now();
+      const prev = this.cooldowns[key] || 0;
+      if (nowMs - prev < minGapMs) return false;
+      this.cooldowns[key] = nowMs;
+      return true;
+    }
+
+    updateAmbienceAndMotion(speedNorm, tensionNorm, ventHeat, stageActive, paused) {
+      if (!this.ctx || !this.ambienceGain || !this.motionGain) return;
+      const now = this.ctx.currentTime;
+
+      if (!this.enabled || this.ctx.state !== 'running') {
+        this.motionGain.gain.setTargetAtTime(0, now, 0.04);
+        this.ambienceGain.gain.setTargetAtTime(0, now, 0.05);
+        return;
+      }
+
+      const targetAmb = stageActive && !paused
+        ? 0.24 + MathUtil.clamp(ventHeat, 0, 1) * 0.22 + MathUtil.clamp(tensionNorm, 0, 1) * 0.08
+        : 0.11;
+      this.ambienceGain.gain.setTargetAtTime(targetAmb, now, 0.18);
+
+      if (this.ambienceFilter) {
+        const cutoff = stageActive ? 165 + ventHeat * 260 : 125;
+        this.ambienceFilter.frequency.setTargetAtTime(cutoff, now, 0.2);
+      }
+
+      const glide = stageActive && !paused ? MathUtil.clamp(speedNorm, 0, 1) : 0;
+      const threadVol = glide > 0.04 ? 0.015 + glide * 0.065 : 0;
+      const threadFreq = 165 + MathUtil.clamp(tensionNorm, 0, 1) * 235 + glide * 55;
+      this.motionGain.gain.setTargetAtTime(threadVol, now, 0.05);
+      this.motionOsc.frequency.setTargetAtTime(threadFreq, now, 0.06);
+      this.motionFilter.frequency.setTargetAtTime(320 + tensionNorm * 680 + glide * 320, now, 0.06);
+
+      if (stageActive && !paused && now >= this._nextBubbleAt) {
+        this._nextBubbleAt = now + (ventHeat > 0.1 ? 0.85 + Math.random() * 1.4 : 1.7 + Math.random() * 2.2);
+        this._playLavaBubble(ventHeat);
+      }
+    }
+
+    _playLavaBubble(ventHeat) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const baseF = 72 + Math.random() * 68 + ventHeat * 40;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseF, now);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.95, now + 0.09);
+
+      const peak = 0.028 + MathUtil.clamp(ventHeat, 0, 1) * 0.04;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(this.ambienceGain);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    playWrapTick(progressRatio = 0, isTarget = true) {
+      if (!this._canPlay('wrap', 48)) return;
+      const now = this.ctx.currentTime;
+      const base = isTarget ? 330 + MathUtil.clamp(progressRatio, 0, 1) * 260 : 210;
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = isTarget ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.18, now + 0.045);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(isTarget ? 0.11 : 0.06, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.085);
+    }
+
+    playUnwrapTick() {
+      if (!this._canPlay('unwrap', 65)) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.06);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.065, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    playSeamComplete(stepIndex = 0, isGroupShift = false) {
+      if (!this._canPlay('seam', 90)) return;
+      const scale = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99];
+      const root = scale[stepIndex % scale.length];
+      const notes = isGroupShift ? [root, root * 1.25, root * 1.5, root * 2] : [root, root * 1.5];
+      const now = this.ctx.currentTime;
+
+      for (let i = 0; i < notes.length; i += 1) {
+        const start = now + i * 0.055;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(notes[i], start);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.16, start + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.36);
+
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(start);
+        osc.stop(start + 0.38);
+      }
+    }
+
+    playErrorCue(type) {
+      const gap = type === 'snag' ? 220 : type === 'spool-taut' ? 280 : 320;
+      if (!this._canPlay(`err:${type}`, gap)) return;
+      const now = this.ctx.currentTime;
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      if (type === 'spool-taut') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.11);
+      } else if (type === 'snag') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(135, now);
+        osc.frequency.exponentialRampToValueAtTime(72, now + 0.09);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(185, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.16);
+      }
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = type === 'spool-taut' ? 1400 : 520;
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
+    playVentSizzle() {
+      if (!this._canPlay('vent', 240) || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1150, now);
+      filter.frequency.exponentialRampToValueAtTime(2400, now + 0.18);
+      filter.Q.value = 1.6;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.24);
+    }
+
+    playVictory(isFinale = false) {
+      if (!this._canPlay('victory', 300)) return;
+      const chord = isFinale
+        ? [293.66, 369.99, 440, 587.33, 739.99, 880, 1174.66]
+        : [293.66, 369.99, 440, 587.33, 739.99];
+      const now = this.ctx.currentTime;
+
+      for (let i = 0; i < chord.length; i += 1) {
+        const start = now + i * 0.075;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = i === chord.length - 1 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(chord[i], start);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.16, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + (isFinale ? 0.85 : 0.55));
+
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(start);
+        osc.stop(start + (isFinale ? 0.9 : 0.6));
+      }
+    }
+
+    playFailure() {
+      if (!this._canPlay('failure', 300)) return;
+      const notes = [220, 174.61, 146.83];
+      const now = this.ctx.currentTime;
+
+      for (let i = 0; i < notes.length; i += 1) {
+        const start = now + i * 0.11;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900 - i * 180, start);
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(notes[i], start);
+        osc.frequency.exponentialRampToValueAtTime(notes[i] * 0.94, start + 0.28);
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.14, start + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(start);
+        osc.stop(start + 0.36);
+      }
+    }
+
+    playUiClick(kind = 'tap') {
+      if (!this._canPlay('ui', 40)) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = kind === 'start' ? 'triangle' : 'sine';
+      const f0 = kind === 'start' ? 392 : 520;
+      const f1 = kind === 'start' ? 587.33 : 660;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.055);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(kind === 'start' ? 0.12 : 0.075, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (kind === 'start' ? 0.18 : 0.08));
+
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    destroy() {
+      if (this.ctx) {
+        try {
+          this.ctx.close();
+        } catch (_) {
+          // Ignore close errors
+        }
+        this.ctx = null;
+      }
+    }
+  }
+
+  /**
    * Manages responsive Canvas sizing, HiDPI scaling, and logical 1280x720 projection.
    */
   class CanvasStage {
@@ -1157,9 +1571,10 @@
      *   onFailure: (summary: object) => void
      * }} callbacks
      */
-    constructor(stage, callbacks) {
+    constructor(stage, callbacks, sound = null) {
       this.stage = stage;
       this.callbacks = callbacks;
+      this.sound = sound;
 
       this.active = false;
       this.paused = true;
@@ -1176,6 +1591,9 @@
       this.pillars = [];
       this.vents = [];
       this.sparks = [];
+      this.wrapRipples = [];
+      this.seamArcs = [];
+      this.shuttleWake = [];
       this.chamberFog = [];
       this.reducedMotion = false;
       this._fogWarningTarget = null;
@@ -1291,6 +1709,7 @@
         outOfOrder: false,
         isCurrentTarget: index === 0,
         glowPulse: 0,
+        completeAnim: 0,
         fogOcclusion: 0,
         fogWarning: 0,
       }));
@@ -1311,6 +1730,9 @@
       this.pillars = chamber.pillars.map((p) => ({ ...p }));
       this.vents = chamber.vents.map((v) => ({ ...v }));
       this.sparks = [];
+      this.wrapRipples = [];
+      this.seamArcs = [];
+      this.shuttleWake = [];
       this._fogWarningTarget = null;
       this._initChamberFog(chamber);
 
@@ -1379,15 +1801,24 @@
     update(dt) {
       this.time += dt;
       this._updateSparks(dt);
+      this._updateVisualEffects(dt);
 
       if (this._finale.active) {
+        if (this.sound) {
+          this.sound.updateAmbienceAndMotion(0, 0.25, 0.2, false, false);
+        }
         this._updateFinale(dt);
         return;
       }
 
       this._updateChamberFog(dt);
 
-      if (!this.active || this.paused) return;
+      if (!this.active || this.paused) {
+        if (this.sound) {
+          this.sound.updateAmbienceAndMotion(0, 0, 0, this.active, this.paused);
+        }
+        return;
+      }
 
       this.elapsedSec += dt;
       this.timeRemaining = Math.max(0, this.timeRemaining - dt);
@@ -1428,6 +1859,29 @@
       this._evaluateFeedback();
       this._emitTelemetry();
 
+      if (this.sound) {
+        const speedNorm = MathUtil.clamp(Math.hypot(this.tip.vx, this.tip.vy) / 680, 0, 1);
+        const ventHeat = this._ventHazardActive ? 1 : MathUtil.clamp(this.vents.length * 0.2, 0, 0.8);
+        this.sound.updateAmbienceAndMotion(
+          speedNorm,
+          this.tension / Math.max(0.2, this.maxTension),
+          ventHeat,
+          this.active,
+          this.paused
+        );
+        if (this._ventHazardActive) {
+          this.sound.playVentSizzle();
+        } else if (this._spoolTaut) {
+          this.sound.playErrorCue('spool-taut');
+        } else if (this._outOfOrderActive) {
+          this.sound.playErrorCue('out-of-order');
+        } else if (this._wrongDirectionActive) {
+          this.sound.playErrorCue('wrong-dir');
+        } else if (this._snagActive) {
+          this.sound.playErrorCue('snag');
+        }
+      }
+
       this._checkOutcome(dt);
     }
 
@@ -1442,6 +1896,7 @@
       this._drawMagmaVents(ctx);
       this._drawBasaltPillars(ctx);
       this._drawOriginSpool(ctx);
+      this._drawSeamAnimations(ctx);
       this._drawBobbins(ctx);
       this._drawChamberFog(ctx);
       this._drawThread(ctx);
@@ -1455,6 +1910,9 @@
     }
 
     _onPointerDown(event) {
+      if (this.sound) {
+        this.sound.unlock();
+      }
       if (!this.active || this.paused) return;
       if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
       if (this.pointer.active && this.pointer.id !== null && event.pointerId !== this.pointer.id) {
@@ -1698,6 +2156,9 @@
             !this._findBlockingPillar(prev.x, prev.y, this.tip.x, this.tip.y)
           ) {
             this.anchors.pop();
+            if (this.sound) {
+              this.sound.playUnwrapTick();
+            }
             continue;
           }
         }
@@ -1764,6 +2225,20 @@
           angle: nextAngle,
           side,
         });
+
+        const ratio = MathUtil.clamp(b.validWraps / Math.max(0.5, b.requiredWraps), 0, 1);
+        if (this.sound) {
+          this.sound.playWrapTick(ratio, b.isCurrentTarget);
+        }
+        this._spawnRipple(
+          b.x,
+          b.y,
+          b.collarR + 2,
+          b.collarR + 18,
+          b.isCurrentTarget ? '#ffb44c' : '#ff6a2b',
+          1.4,
+          0.28
+        );
       }
     }
 
@@ -1932,12 +2407,27 @@
             }
             if (!expected._wasCompleted) {
               this._completionFlash = 1;
-              if (b) this._spawnSparks(b.x, b.y, 18, '#ffd485');
+              if (b) {
+                b.completeAnim = 1;
+                this._spawnSparks(b.x, b.y, 18, '#ffd485');
+                this._spawnRipple(b.x, b.y, b.collarR, b.collarR + 36, '#ffd485', 2.4, 0.55);
+                const prevStep = stepIdx > 0 ? steps[stepIdx - 1] : null;
+                const prevNode = prevStep ? this._getBobbin(prevStep.bobbinId) : this.origin;
+                if (prevNode) {
+                  this._spawnSeamArc(prevNode.x, prevNode.y, b.x, b.y);
+                }
+              }
               const nextStep = steps[stepIdx + 1];
+              const isGroupShift = Boolean(
+                expected.group && nextStep && nextStep.group && nextStep.group !== expected.group
+              );
+              if (this.sound) {
+                this.sound.playSeamComplete(stepIdx, isGroupShift);
+              }
               if (nextStep) {
                 const nextDir = nextStep.dir === 'ANY' ? 'either way' : nextStep.dir;
                 const groupShift =
-                  expected.group && nextStep.group && nextStep.group !== expected.group
+                  isGroupShift
                     ? `Pattern ${expected.group} complete! Pattern ${nextStep.group}: `
                     : `Seam 0${stepIdx + 1} locked! Next: `;
                 this._setFeedback(
@@ -2284,6 +2774,9 @@
           return;
         }
 
+        if (this.sound) {
+          this.sound.playVictory(false);
+        }
         this.paused = true;
         if (typeof this.callbacks.onVictory === 'function') {
           this.callbacks.onVictory(summary);
@@ -2318,6 +2811,9 @@
         this.active = false;
         this.paused = true;
         this.pointer.active = false;
+        if (this.sound) {
+          this.sound.playFailure();
+        }
         if (typeof this.callbacks.onFailure === 'function') {
           this.callbacks.onFailure({
             chamber: this.chamber,
@@ -2411,6 +2907,107 @@
         s.y += s.vy * dt;
         s.vy += 120 * dt;
       }
+    }
+
+    _spawnRipple(x, y, startR, maxR, color, lineWidth = 2, duration = 0.45) {
+      if (this.reducedMotion || this.wrapRipples.length > 24) return;
+      this.wrapRipples.push({
+        x,
+        y,
+        r: startR,
+        maxR,
+        life: duration,
+        maxLife: duration,
+        color,
+        lineWidth,
+      });
+    }
+
+    _spawnSeamArc(x0, y0, x1, y1) {
+      if (this.reducedMotion || this.seamArcs.length > 10) return;
+      this.seamArcs.push({
+        x0,
+        y0,
+        x1,
+        y1,
+        life: 0.65,
+        maxLife: 0.65,
+      });
+    }
+
+    _updateVisualEffects(dt) {
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        if (this.bobbins[i].completeAnim > 0) {
+          this.bobbins[i].completeAnim = Math.max(0, this.bobbins[i].completeAnim - dt * 1.7);
+        }
+      }
+
+      for (let i = this.wrapRipples.length - 1; i >= 0; i -= 1) {
+        const r = this.wrapRipples[i];
+        r.life -= dt;
+        if (r.life <= 0) {
+          this.wrapRipples.splice(i, 1);
+        }
+      }
+
+      for (let i = this.seamArcs.length - 1; i >= 0; i -= 1) {
+        const a = this.seamArcs[i];
+        a.life -= dt;
+        if (a.life <= 0) {
+          this.seamArcs.splice(i, 1);
+        }
+      }
+
+      if (this.active && !this.paused && !this.reducedMotion) {
+        const speed = Math.hypot(this.tip.vx, this.tip.vy);
+        if (speed > 75) {
+          this.shuttleWake.push({ x: this.tip.x, y: this.tip.y, life: 0.24, maxLife: 0.24 });
+          if (this.shuttleWake.length > 14) {
+            this.shuttleWake.shift();
+          }
+        }
+      }
+
+      for (let i = this.shuttleWake.length - 1; i >= 0; i -= 1) {
+        this.shuttleWake[i].life -= dt;
+        if (this.shuttleWake[i].life <= 0) {
+          this.shuttleWake.splice(i, 1);
+        }
+      }
+    }
+
+    _drawSeamAnimations(ctx) {
+      if (this.seamArcs.length === 0 && this.wrapRipples.length === 0) return;
+      ctx.save();
+
+      for (let i = 0; i < this.seamArcs.length; i += 1) {
+        const arc = this.seamArcs[i];
+        const p = 1 - arc.life / arc.maxLife;
+        const alpha = Math.sin(p * Math.PI) * 0.72;
+        const mx = (arc.x0 + arc.x1) * 0.5;
+        const my = (arc.y0 + arc.y1) * 0.5 - 24;
+
+        ctx.strokeStyle = `rgba(255, 212, 133, ${alpha})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(arc.x0, arc.y0);
+        ctx.quadraticCurveTo(mx, my, arc.x1, arc.y1);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < this.wrapRipples.length; i += 1) {
+        const rp = this.wrapRipples[i];
+        const p = 1 - rp.life / rp.maxLife;
+        const curR = rp.r + (rp.maxR - rp.r) * (1 - Math.pow(1 - p, 2));
+        ctx.globalAlpha = (1 - p) * 0.65;
+        ctx.strokeStyle = rp.color;
+        ctx.lineWidth = rp.lineWidth;
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, curR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
     // -----------------------------------------------------------------------
@@ -2509,7 +3106,7 @@
           auraSize
         );
 
-        // Glowing vent crater & hazard boundary rim
+        // Glowing vent crater & animated magma shimmer
         ctx.globalAlpha = 1;
         ctx.fillStyle = `rgba(255, 112, 36, ${0.72 * pulse})`;
         ctx.strokeStyle = '#ff5724';
@@ -2518,6 +3115,28 @@
         ctx.arc(v.x, v.y, v.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        // Rising inner magma bubbles & radial heat ripple
+        if (!this.reducedMotion) {
+          const bPhase = (this.time * 0.85 + i * 0.37) % 1;
+          const bAlpha = Math.sin(bPhase * Math.PI) * 0.6;
+          ctx.strokeStyle = `rgba(255, 224, 150, ${bAlpha})`;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(v.x, v.y, Math.max(3, v.r * (0.28 + bPhase * 0.62)), 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(255, 232, 175, ${0.55 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(
+            v.x + Math.sin(this.time * 2.4 + i) * v.r * 0.25,
+            v.y + Math.cos(this.time * 2.1 + i * 2) * v.r * 0.25,
+            Math.max(1.8, v.r * 0.14),
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
 
         // Crusting basalt plates drifting over the molten vent mouth
         ctx.fillStyle = '#1b1214';
@@ -2756,6 +3375,17 @@
           ctx.setLineDash([]);
         }
 
+        // Expanding golden lock flash ring when a seam step completes
+        if (b.completeAnim > 0.01) {
+          const p = 1 - b.completeAnim;
+          ctx.globalAlpha = b.completeAnim * 0.85;
+          ctx.strokeStyle = '#ffd485';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.collarR + p * 26, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
         // Outer collar track
         ctx.globalAlpha = Math.max(0.35, indicatorAlpha);
         ctx.strokeStyle = hasError ? 'rgba(255, 86, 62, 0.55)' : 'rgba(255, 255, 255, 0.14)';
@@ -2958,11 +3588,23 @@
       ctx.lineWidth = 8;
       ctx.stroke();
 
-      // Core glowing thread
-      tracePath();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
+        // Core glowing thread
+        tracePath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        // Flowing molten current pulse moving along the filament
+        if (!this.reducedMotion) {
+          const dashSpeed = 48 + this.tension * 92;
+          tracePath();
+          ctx.strokeStyle = 'rgba(255, 244, 214, 0.62)';
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([10, 26]);
+          ctx.lineDashOffset = -(this.time * dashSpeed);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
 
       ctx.restore();
     }
@@ -2970,6 +3612,19 @@
     _drawShuttle(ctx) {
       const { x, y, angle } = this.tip;
       ctx.save();
+
+      if (this.shuttleWake.length > 1 && !this.reducedMotion) {
+        for (let i = 0; i < this.shuttleWake.length; i += 1) {
+          const w = this.shuttleWake[i];
+          const alpha = MathUtil.clamp(w.life / w.maxLife, 0, 1) * 0.34;
+          ctx.fillStyle = this.tension >= 0.78
+            ? `rgba(255, 76, 48, ${alpha})`
+            : `rgba(255, 190, 98, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(w.x, w.y, 1.5 + (w.life / w.maxLife) * 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       if (this.pointer.active) {
         ctx.strokeStyle = 'rgba(255, 212, 133, 0.22)';
@@ -3020,6 +3675,9 @@
         burstAccum: 0,
       };
       this._completionFlash = 1;
+      if (this.sound) {
+        this.sound.playVictory(true);
+      }
       this._setFeedback('CORE NEXUS STABILIZED — Volcanic Threadworks Mastered!', 'valid', 3.0);
       this._emitTelemetry();
 
@@ -3184,8 +3842,12 @@
         failureProgress: document.getElementById('failure-stat-progress'),
         failureTime: document.getElementById('failure-stat-time'),
         failureThread: document.getElementById('failure-stat-thread'),
+        btnToggleMute: document.getElementById('btn-toggle-mute'),
+        hudMuteLabel: document.getElementById('hud-mute-label'),
         resetProgressBtn: document.getElementById('btn-reset-progress'),
       };
+
+      this._lastSeamTrackKey = '';
 
       this.progressData = ProgressStorage.load();
       this.state = 'menu'; // 'menu' | 'stage' | 'overlay'
@@ -3236,6 +3898,42 @@
         } else {
           input.value = String(this.settings[key]);
         }
+      }
+      this._syncMuteControls();
+    }
+
+    _syncMuteControls() {
+      const muted = !this.settings.forgeAudio;
+      if (this.els.btnToggleMute) {
+        this.els.btnToggleMute.classList.toggle('is-muted', muted);
+        this.els.btnToggleMute.setAttribute('aria-pressed', String(muted));
+        this.els.btnToggleMute.setAttribute(
+          'aria-label',
+          muted ? 'Unmute Sound (M)' : 'Mute Sound (M)'
+        );
+      }
+      if (this.els.hudMuteLabel) {
+        this.els.hudMuteLabel.textContent = muted ? 'Muted' : 'Sound';
+      }
+    }
+
+    toggleMute() {
+      const nextAudio = !this.settings.forgeAudio;
+      this.settings = { ...this.settings, forgeAudio: nextAudio };
+      this.progressData.settings = { ...this.settings };
+      ProgressStorage.save(this.progressData);
+      this._syncSettingsControls();
+      if (typeof this.callbacks.onSettingsChange === 'function') {
+        this.callbacks.onSettingsChange(this.settings);
+      }
+      if (nextAudio) {
+        this._playUiSound('tap');
+      }
+    }
+
+    _playUiSound(kind = 'tap') {
+      if (typeof this.callbacks.onUiSound === 'function') {
+        this.callbacks.onUiSound(kind);
       }
     }
 
@@ -3359,6 +4057,11 @@
       if (!this.els.hudSeamTrack || !seamState) return;
       const steps = seamState.steps || [];
       const errCount = (seamState.incorrectSections || []).length;
+      const key =
+        steps.map((s) => `${s.status}:${s.error || ''}`).join('|') +
+        `:${errCount}:${seamState.completedCount}`;
+      if (key === this._lastSeamTrackKey) return;
+      this._lastSeamTrackKey = key;
 
       let pipsHtml = '<div class="seam-pips">';
       for (let i = 0; i < steps.length; i += 1) {
@@ -3612,12 +4315,14 @@
 
       const chamberCard = event.target.closest('[data-chamber-id]');
       if (chamberCard) {
+        this._playUiSound('tap');
         this.selectChamber(Number(chamberCard.dataset.chamberId));
         return;
       }
 
       const screenTrigger = event.target.closest('[data-screen-target]');
       if (screenTrigger) {
+        this._playUiSound('tap');
         this.openScreen(screenTrigger.dataset.screenTarget);
         return;
       }
@@ -3626,23 +4331,34 @@
       if (!actionTrigger) return;
 
       const action = actionTrigger.dataset.action;
-      if (action === 'play' || action === 'restart') {
+      if (action === 'toggle-mute') {
+        this.toggleMute();
+      } else if (action === 'play' || action === 'restart') {
+        this._lastSeamTrackKey = '';
+        this._playUiSound('start');
         this._enterChamberStage();
       } else if (action === 'pause') {
+        this._playUiSound('tap');
         this._openOverlay('pause');
       } else if (action === 'resume') {
+        this._playUiSound('tap');
         this._resumeChamber();
       } else if (action === 'next-level') {
+        this._lastSeamTrackKey = '';
+        this._playUiSound('start');
         this._advanceToNextChamber();
       } else if (action === 'exit-to-title') {
+        this._playUiSound('tap');
         this.screenHistory = [];
         this.setState('menu', 'title');
         if (typeof this.callbacks.onExitChamber === 'function') {
           this.callbacks.onExitChamber();
         }
       } else if (action === 'reset-progress') {
+        this._playUiSound('tap');
         this._handleResetProgress();
       } else if (action === 'back') {
+        this._playUiSound('tap');
         this._disarmResetButton();
         this.goBack();
       }
@@ -3691,13 +4407,26 @@
       ProgressStorage.save(this.progressData);
 
       this.body.classList.toggle('reduced-motion', Boolean(this.settings.reducedMotion));
+      this._syncMuteControls();
 
       if (typeof this.callbacks.onSettingsChange === 'function') {
         this.callbacks.onSettingsChange(this.settings);
       }
+      if (key === 'forgeAudio' && value) {
+        this._playUiSound('tap');
+      }
     }
 
     _handleKeyDown(event) {
+      if (
+        (event.key === 'm' || event.key === 'M') &&
+        !event.repeat &&
+        !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+      ) {
+        this.toggleMute();
+        return;
+      }
+
       if (event.key !== 'Escape') return;
 
       if (this.state === 'stage') {
@@ -3747,6 +4476,7 @@
   class VolcanicThreadworksApp {
     constructor() {
       this.ui = null;
+      this.sound = null;
       this.backdrop = null;
       this.stage = null;
       this.engine = null;
@@ -3764,6 +4494,9 @@
 
       this.ui = new UIManager({
         onStartChamber: (chamber) => {
+          if (this.sound) {
+            this.sound.unlock();
+          }
           if (this.engine) {
             this.engine.loadChamber(chamber);
           }
@@ -3778,6 +4511,9 @@
           if (this.engine) {
             this.engine.stop();
           }
+          if (this.sound) {
+            this.sound.updateAmbienceAndMotion(0, 0, 0, false, true);
+          }
         },
         onSettingsChange: (nextSettings) => {
           if (this.backdrop) {
@@ -3786,9 +4522,19 @@
           if (this.engine) {
             this.engine.setReducedMotion(nextSettings.reducedMotion);
           }
+          if (this.sound) {
+            this.sound.setMuted(!nextSettings.forgeAudio);
+          }
+        },
+        onUiSound: (kind) => {
+          if (this.sound) {
+            this.sound.unlock();
+            this.sound.playUiClick(kind);
+          }
         },
       });
 
+      this.sound = new SoundEngine(this.ui.settings.forgeAudio);
       this.backdrop = new AmbientBackdrop(this.ui.settings);
 
       this.stage = new CanvasStage(canvas, frame, (width, height, dpr) => {
@@ -3796,11 +4542,15 @@
         this.ui.updateResolution(width, height);
       });
 
-      this.engine = new ThreadEngine(this.stage, {
-        onTelemetry: (data) => this.ui.updateTelemetry(data),
-        onVictory: (summary) => this.ui.showVictory(summary),
-        onFailure: (summary) => this.ui.showFailure(summary),
-      });
+      this.engine = new ThreadEngine(
+        this.stage,
+        {
+          onTelemetry: (data) => this.ui.updateTelemetry(data),
+          onVictory: (summary) => this.ui.showVictory(summary),
+          onFailure: (summary) => this.ui.showFailure(summary),
+        },
+        this.sound
+      );
 
       this.ui.init();
       this.backdrop.applySettings(this.ui.settings);
@@ -3840,6 +4590,7 @@
       if (this.engine) this.engine.destroy();
       if (this.stage) this.stage.destroy();
       if (this.ui) this.ui.destroy();
+      if (this.sound) this.sound.destroy();
     }
   }
 

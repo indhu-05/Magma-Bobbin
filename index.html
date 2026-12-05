@@ -100,12 +100,25 @@
           </div>
         </div>
 
-        <!-- Timer & Pause -->
+        <!-- Timer, Mute & Pause -->
         <div class="hud-cluster hud-cluster--right">
           <div class="hud-pod hud-pod--timer">
             <span class="hud-label">Timer</span>
             <span id="hud-timer" class="hud-value hud-value--mono hud-timer-readout">01:45</span>
           </div>
+
+          <button
+            id="btn-toggle-mute"
+            type="button"
+            class="hud-mute-btn"
+            data-action="toggle-mute"
+            aria-label="Mute Sound (M)"
+            aria-pressed="false"
+            title="Toggle Sound (M)"
+          >
+            <span class="hud-mute-btn__icon" aria-hidden="true"></span>
+            <span id="hud-mute-label" class="hud-mute-btn__label">Sound</span>
+          </button>
 
           <button
             id="btn-open-pause"
@@ -127,7 +140,7 @@
         </div>
 
         <div class="hud-meta-pill">
-          <span id="hud-controls-hint" class="hud-meta-pill__text">Mouse / Touch &middot; Esc Pause</span>
+          <span id="hud-controls-hint" class="hud-meta-pill__text">Mouse / Touch &middot; M Mute &middot; Esc Pause</span>
           <span id="hud-resolution" class="hud-res-tag">1280 &times; 720</span>
         </div>
       </div>
