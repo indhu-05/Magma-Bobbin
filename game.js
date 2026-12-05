@@ -174,33 +174,38 @@
       id: 5,
       code: '05',
       name: 'Caldera Crucible',
-      patternName: 'Triad Seal',
-      objective: 'Double-coil all 3 crucible anvils under an 80% tension ceiling.',
+      patternName: 'Dual Crucible Seams',
+      objective: 'Complete two connected seam patterns (Outer Triad + Inner Bridge) under 80% tension.',
+      instructions: 'Pattern I (01–03) seals the outer triad, then Pattern II (04–06) laces back through the core!',
       difficulty: 'Crucible',
-      threadMax: 375,
-      timeLimitSec: 125,
+      threadMax: 410,
+      timeLimitSec: 135,
       maxTensionPct: 80,
-      tensionScale: 1.28,
+      tensionScale: 1.3,
       unlocked: false,
-      fog: { label: 'Thick Veil', count: 5, speed: 60, maxOpacity: 0.66, maxOcclusion: 0.84, rx: 215, ry: 146 },
-      origin: { x: 640, y: 175 },
+      fog: { label: 'Thick Veil', count: 4, speed: 60, maxOpacity: 0.64, maxOcclusion: 0.80, rx: 212, ry: 144 },
+      origin: { x: 640, y: 600 },
       bobbins: [
-        { id: 'b1', label: 'West Anvil', x: 350, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b2', label: 'East Anvil', x: 930, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b3', label: 'Heart Loom', x: 640, y: 545, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
+        { id: 'b1', label: 'West Anvil', x: 330, y: 455, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'North Anvil', x: 640, y: 205, coreR: 27, collarR: 47, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b3', label: 'East Anvil', x: 950, y: 455, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b4', label: 'Heart Core', x: 640, y: 415, coreR: 27, collarR: 47, requiredWraps: 2, dir: 'CCW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CW', wraps: 2, label: 'West Anvil' },
-        { bobbinId: 'b2', dir: 'CCW', wraps: 2, label: 'East Anvil' },
-        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'Heart Loom' },
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'West Anvil', group: 1 },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'North Anvil', group: 1 },
+        { bobbinId: 'b3', dir: 'CW', wraps: 1, label: 'East Anvil', group: 1 },
+        { bobbinId: 'b4', dir: 'CCW', wraps: 2, label: 'Heart Core', group: 2 },
+        { bobbinId: 'b2', dir: 'CW', wraps: 1, label: 'North Anvil', group: 2 },
+        { bobbinId: 'b1', dir: 'CCW', wraps: 1, label: 'West Anvil', group: 2 },
       ],
       pillars: [
-        { x: 495, y: 315, r: 30 },
-        { x: 785, y: 315, r: 30 },
+        { x: 465, y: 245, r: 28 },
+        { x: 815, y: 245, r: 28 },
       ],
       vents: [
-        { x: 490, y: 470, r: 26 },
-        { x: 790, y: 470, r: 26 },
+        { x: 485, y: 505, r: 24 },
+        { x: 795, y: 505, r: 24 },
       ],
     },
     {
@@ -208,35 +213,38 @@
       code: '06',
       name: 'Basalt Archway',
       patternName: 'Archway Lock',
-      objective: 'Bridge the 4-node archway past staggered pillars (78% max tension).',
+      objective: 'Weave 5 complex archway coils through dense moving fog (76% max tension, 335 m spool).',
+      instructions: 'Tight 335 m spool & 76% tension limit! Watch fog warning rings before target indicators dim.',
       difficulty: 'Tempest',
-      threadMax: 365,
+      threadMax: 335,
       timeLimitSec: 120,
-      maxTensionPct: 78,
-      tensionScale: 1.3,
+      maxTensionPct: 76,
+      tensionScale: 1.36,
       unlocked: false,
-      fog: { label: 'Thick Veil', count: 5, speed: 64, maxOpacity: 0.70, maxOcclusion: 0.86, rx: 218, ry: 148 },
-      origin: { x: 185, y: 555 },
+      fog: { label: 'Dense Shroud', count: 5, speed: 66, maxOpacity: 0.72, maxOcclusion: 0.86, rx: 218, ry: 148 },
+      origin: { x: 175, y: 555 },
       bobbins: [
-        { id: 'b1', label: 'West Pier', x: 360, y: 260, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
-        { id: 'b2', label: 'Left Keystone', x: 585, y: 210, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b3', label: 'Right Keystone', x: 815, y: 210, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b4', label: 'East Pier', x: 1030, y: 475, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b1', label: 'West Pier', x: 340, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b2', label: 'Left Keystone', x: 565, y: 205, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'Right Keystone', x: 805, y: 205, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'East Pier', x: 1035, y: 345, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b5', label: 'Arch Hearth', x: 825, y: 515, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CCW', wraps: 1, label: 'West Pier' },
-        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'Left Keystone' },
-        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'Right Keystone' },
-        { bobbinId: 'b4', dir: 'CW', wraps: 1, label: 'East Pier' },
+        { bobbinId: 'b1', dir: 'CCW', wraps: 1, label: 'West Pier', group: 1 },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'Left Keystone', group: 1 },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'Right Keystone', group: 1 },
+        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'East Pier', group: 2 },
+        { bobbinId: 'b5', dir: 'CCW', wraps: 1, label: 'Arch Hearth', group: 2 },
       ],
       pillars: [
-        { x: 475, y: 405, r: 32 },
-        { x: 720, y: 395, r: 32 },
-        { x: 925, y: 330, r: 28 },
+        { x: 465, y: 405, r: 30 },
+        { x: 700, y: 375, r: 32 },
+        { x: 935, y: 455, r: 26 },
       ],
       vents: [
-        { x: 600, y: 515, r: 25 },
-        { x: 830, y: 515, r: 25 },
+        { x: 565, y: 515, r: 24 },
+        { x: 925, y: 215, r: 23 },
       ],
     },
     {
@@ -1288,6 +1296,7 @@
         ? `Seam 01: Wind ${firstStep.wraps}x${dirText} around ${firstStep.label}`
         : 'Drag to guide the shuttle and wrap each basalt bobbin';
       this._setFeedback(startMsg, 'neutral', 5.0);
+      this._recomputeLengthAndWraps();
       this._emitTelemetry();
     }
 
@@ -1808,10 +1817,14 @@
               const nextStep = steps[stepIdx + 1];
               if (nextStep) {
                 const nextDir = nextStep.dir === 'ANY' ? 'either way' : nextStep.dir;
+                const groupShift =
+                  expected.group && nextStep.group && nextStep.group !== expected.group
+                    ? `Pattern ${expected.group} complete! Pattern ${nextStep.group}: `
+                    : `Seam 0${stepIdx + 1} locked! Next: `;
                 this._setFeedback(
-                  `Seam 0${stepIdx + 1} locked! Next: ${nextStep.label} (${nextStep.wraps}x ${nextDir})`,
+                  `${groupShift}${nextStep.label} (${nextStep.wraps}x ${nextDir})`,
                   'valid',
-                  3.0
+                  3.2
                 );
               } else {
                 this._setFeedback(`Final seam locked!`, 'valid', 2.0);
@@ -1845,8 +1858,23 @@
 
       for (let i = 0; i < this.bobbins.length; i += 1) {
         const b = this.bobbins[i];
-        const stepForBobbin = steps.find((s) => s.bobbinId === b.id);
-        b.completed = Boolean(stepForBobbin && stepForBobbin.status === 'completed');
+        const bobbinSteps = steps.filter((s) => s.bobbinId === b.id);
+        const activeForBobbin = bobbinSteps.find((s) => s.status !== 'completed');
+        const displayStep = activeForBobbin || bobbinSteps[bobbinSteps.length - 1];
+
+        if (displayStep) {
+          b.orderNumber = displayStep.index + 1;
+          b.dir = displayStep.dir;
+          b.requiredWraps = displayStep.wraps;
+          b.validWraps =
+            displayStep.status === 'completed'
+              ? displayStep.wraps
+              : displayStep.progress * displayStep.wraps;
+          b.completed = !activeForBobbin && bobbinSteps.length > 0;
+        } else {
+          b.completed = false;
+        }
+
         b.isCurrentTarget = Boolean(
           stepIdx < steps.length && steps[stepIdx].bobbinId === b.id
         );
@@ -2487,7 +2515,8 @@
         const ratio = MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1);
         const hasError = b.invalidReverse || b.outOfOrder;
         const occlusion = hasError ? 0 : b.fogOcclusion;
-        const indicatorAlpha = MathUtil.clamp(1 - occlusion * 0.88, 0.12, 1);
+        const minIndicator = b.isCurrentTarget ? 0.22 : 0.12;
+        const indicatorAlpha = MathUtil.clamp(1 - occlusion * 0.86, minIndicator, 1);
         const coreAlpha = MathUtil.clamp(1 - occlusion * 0.48, 0.48, 1);
 
         ctx.save();
@@ -3047,6 +3076,9 @@
       let pipsHtml = '<div class="seam-pips">';
       for (let i = 0; i < steps.length; i += 1) {
         const s = steps[i];
+        if (i > 0 && s.group && steps[i - 1].group && s.group !== steps[i - 1].group) {
+          pipsHtml += '<span class="seam-group-sep" aria-hidden="true">&rsaquo;</span>';
+        }
         const mod =
           s.status === 'completed'
             ? 'seam-pip--completed'

@@ -331,6 +331,14 @@ body[data-state="overlay"] .hud-area {
   gap: 5px;
 }
 
+.seam-group-sep {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--lava-amber);
+  opacity: 0.75;
+  padding: 0 1px;
+}
+
 .seam-pip {
   display: inline-flex;
   align-items: center;
