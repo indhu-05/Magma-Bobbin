@@ -25,214 +25,385 @@
     </main>
 
     <!-- =========================================================
-         GAME HUD AREA: Dedicated Telemetry & Status Region
+         GAME HUD AREA: Level, Thread Remaining, Timer & Progress
          ========================================================= -->
     <header id="hud-area" class="hud-area" aria-label="Game HUD" aria-hidden="true">
-      <div class="hud-row hud-row--top">
+      <div class="hud-bar hud-bar--top">
+        <!-- Level & Thread Remaining -->
         <div class="hud-cluster hud-cluster--left">
-          <div class="hud-card hud-card--accent">
-            <span class="hud-label">Chamber</span>
-            <span id="hud-chamber" class="hud-value">01 &middot; Basalt Vault</span>
-          </div>
-          <div class="hud-card">
-            <span class="hud-label">Core Heat</span>
-            <div class="hud-meter" role="progressbar" aria-label="Core Heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
-              <span id="hud-heat-bar" class="hud-meter__fill" style="width: 42%"></span>
+          <div class="hud-pod hud-pod--level">
+            <span class="hud-label">Level</span>
+            <div class="hud-level-group">
+              <span id="hud-level-num" class="hud-level-num">01</span>
+              <span id="hud-level-name" class="hud-value">Basalt Vault</span>
             </div>
-            <span id="hud-heat-value" class="hud-value hud-value--mono">42%</span>
+          </div>
+
+          <div class="hud-pod hud-pod--thread">
+            <div class="hud-pod__head">
+              <span class="hud-label">Thread</span>
+              <span id="hud-thread-value" class="hud-value hud-value--mono">180 m</span>
+            </div>
+            <div
+              class="hud-meter"
+              role="progressbar"
+              aria-label="Thread Remaining"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="78"
+            >
+              <span id="hud-thread-bar" class="hud-meter__fill hud-meter__fill--thread" style="width: 78%"></span>
+            </div>
           </div>
         </div>
 
+        <!-- Weave Progress -->
         <div class="hud-cluster hud-cluster--center">
-          <div class="hud-emblem-pill">
-            <img src="assets/emblem.svg" alt="" class="hud-emblem-pill__icon" />
-            <span class="hud-emblem-pill__title">Volcanic Threadworks</span>
-            <span class="hud-badge">Stage Ready</span>
+          <div class="hud-pod hud-pod--progress">
+            <div class="hud-pod__head">
+              <span class="hud-label">Weave Progress</span>
+              <span id="hud-progress-value" class="hud-value hud-value--mono">64%</span>
+            </div>
+            <div
+              class="hud-meter hud-meter--wide"
+              role="progressbar"
+              aria-label="Level Progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="64"
+            >
+              <span id="hud-progress-bar" class="hud-meter__fill hud-meter__fill--progress" style="width: 64%"></span>
+            </div>
           </div>
         </div>
 
+        <!-- Timer & Pause -->
         <div class="hud-cluster hud-cluster--right">
-          <div class="hud-card">
-            <span class="hud-label">Spool Tension</span>
-            <span id="hud-tension" class="hud-value hud-value--mono">0.00 kN</span>
+          <div class="hud-pod hud-pod--timer">
+            <span class="hud-label">Timer</span>
+            <span id="hud-timer" class="hud-value hud-value--mono hud-timer-readout">01:45</span>
           </div>
-          <div class="hud-card">
-            <span class="hud-label">Woven Yield</span>
-            <span id="hud-score" class="hud-value hud-value--mono">0000</span>
-          </div>
+
           <button
             id="btn-open-pause"
             type="button"
-            class="hud-button"
+            class="hud-pause-btn"
             data-action="pause"
-            aria-label="Open Pause Menu"
+            aria-label="Pause Game (Esc)"
           >
-            Menu
+            <span class="hud-pause-btn__bars" aria-hidden="true"></span>
+            <span class="hud-pause-btn__label">Pause</span>
           </button>
         </div>
       </div>
 
-      <div class="hud-row hud-row--bottom">
-        <div class="hud-status-strip">
-          <span class="hud-status-dot" aria-hidden="true"></span>
-          <span id="hud-status-text" class="hud-status-text">
-            Ambient chamber active &mdash; gameplay systems not yet engaged
-          </span>
+      <div class="hud-bar hud-bar--bottom">
+        <div class="hud-hint-pill">
+          <span class="hud-dot" aria-hidden="true"></span>
+          <span id="hud-status-text" class="hud-hint-pill__text">Chamber UI Ready &middot; Press Esc to Pause</span>
         </div>
-        <div class="hud-viewport-meta">
-          <span id="hud-resolution" class="hud-value hud-value--mono">1280 &times; 720</span>
+
+        <div class="hud-preview-controls" role="group" aria-label="Overlay UI Preview">
+          <span class="hud-preview-controls__label">Overlays</span>
+          <button type="button" class="hud-chip-btn" data-action="preview-victory">Victory</button>
+          <button type="button" class="hud-chip-btn hud-chip-btn--danger" data-action="preview-failure">Failure</button>
+          <span id="hud-resolution" class="hud-res-tag">1280 &times; 720</span>
         </div>
       </div>
     </header>
 
     <!-- =========================================================
-         GAME MENUS AREA: Dedicated Overlay Screens
+         MENUS & OVERLAYS AREA
          ========================================================= -->
-    <section id="menu-area" class="menu-area" aria-label="Game Menus">
-      <!-- Title Screen -->
-      <div id="screen-title" class="menu-panel menu-panel--title is-active" data-screen="title" role="dialog" aria-labelledby="title-heading">
-        <div class="menu-panel__frame">
-          <div class="brand-crest">
-            <img src="assets/emblem.svg" alt="Volcanic Threadworks Emblem" class="brand-crest__icon" />
-            <span class="brand-crest__kicker">Subterranean Forge &amp; Loom</span>
+    <section id="menu-area" class="menu-area" aria-label="Game Menus and Overlays">
+      <!-- 1. MAIN MENU -->
+      <div
+        id="screen-title"
+        class="panel panel--title is-active"
+        data-screen="title"
+        role="dialog"
+        aria-labelledby="title-heading"
+      >
+        <div class="panel__surface">
+          <div class="crest">
+            <div class="crest__halo" aria-hidden="true"></div>
+            <img src="assets/emblem.svg" alt="Volcanic Threadworks Emblem" class="crest__icon" />
+            <span class="crest__kicker">Subterranean Forge &amp; Loom</span>
           </div>
 
-          <h1 id="title-heading" class="menu-title">Volcanic Threadworks</h1>
-          <p class="menu-subtitle">
-            Spin molten filaments across obsidian vaults beneath the caldera.
+          <h1 id="title-heading" class="display-title">Volcanic Threadworks</h1>
+          <p class="lead-copy">
+            Spin luminous magma filaments across fractured basalt vaults.
           </p>
 
-          <div class="menu-divider" aria-hidden="true">
-            <span class="menu-divider__line"></span>
-            <span class="menu-divider__gem"></span>
-            <span class="menu-divider__line"></span>
+          <div class="selected-chamber-pill" aria-live="polite">
+            <span class="selected-chamber-pill__label">Selected</span>
+            <span id="menu-selected-level" class="selected-chamber-pill__value">01 &middot; Basalt Vault</span>
           </div>
 
-          <nav class="menu-actions" aria-label="Main Menu">
-            <button type="button" class="btn btn--primary" data-action="enter-stage">
-              <span>Inspect Chamber</span>
-              <span class="btn__hint">HUD &amp; Canvas</span>
+          <div class="divider" aria-hidden="true">
+            <span class="divider__line"></span>
+            <span class="divider__diamond"></span>
+            <span class="divider__line"></span>
+          </div>
+
+          <nav class="action-stack" aria-label="Main Menu">
+            <button type="button" class="btn btn--primary" data-action="play">
+              <span class="btn__text">Play</span>
+              <span class="btn__meta">Enter Chamber</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-screen-target="levels">
+              <span class="btn__text">Level Selection</span>
+              <span class="btn__meta">6 Chambers</span>
             </button>
             <button type="button" class="btn btn--secondary" data-screen-target="settings">
-              <span>Forge Settings</span>
-              <span class="btn__hint">Atmosphere &amp; Display</span>
-            </button>
-            <button type="button" class="btn btn--secondary" data-screen-target="codex">
-              <span>Architecture Notes</span>
-              <span class="btn__hint">System Shell</span>
+              <span class="btn__text">Settings</span>
+              <span class="btn__meta">Display &amp; Audio</span>
             </button>
           </nav>
 
-          <footer class="menu-footer">
-            <span class="menu-footer__tag">Build Shell v0.1</span>
-            <span class="menu-footer__sep" aria-hidden="true">&bull;</span>
-            <span class="menu-footer__note">Core mechanics pending</span>
+          <footer class="panel__footer">
+            <span>Basalt Engine Shell</span>
+            <span aria-hidden="true">&bull;</span>
+            <span class="mono-tag">v0.2 UI</span>
           </footer>
         </div>
       </div>
 
-      <!-- Settings Screen -->
-      <div id="screen-settings" class="menu-panel" data-screen="settings" role="dialog" aria-labelledby="settings-heading" hidden>
-        <div class="menu-panel__frame">
-          <header class="menu-header">
-            <span class="brand-crest__kicker">Chamber Calibration</span>
-            <h2 id="settings-heading" class="menu-heading">Forge Settings</h2>
+      <!-- 2. LEVEL SELECTION -->
+      <div
+        id="screen-levels"
+        class="panel panel--wide"
+        data-screen="levels"
+        role="dialog"
+        aria-labelledby="levels-heading"
+        hidden
+      >
+        <div class="panel__surface">
+          <header class="panel__header">
+            <span class="crest__kicker">Caldera Descent</span>
+            <h2 id="levels-heading" class="section-title">Level Selection</h2>
+            <p class="section-sub">Choose an obsidian chamber to calibrate and enter.</p>
+          </header>
+
+          <div id="level-grid" class="level-grid" role="listbox" aria-label="Volcanic Chambers">
+            <!-- Populated cleanly by UIManager from level definitions -->
+          </div>
+
+          <div class="action-row">
+            <button type="button" class="btn btn--ghost" data-action="back">
+              <span class="btn__text">Back</span>
+            </button>
+            <button type="button" class="btn btn--primary" data-action="play">
+              <span class="btn__text">Play Chamber</span>
+              <span id="levels-play-badge" class="btn__meta">01</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. SETTINGS -->
+      <div
+        id="screen-settings"
+        class="panel"
+        data-screen="settings"
+        role="dialog"
+        aria-labelledby="settings-heading"
+        hidden
+      >
+        <div class="panel__surface">
+          <header class="panel__header">
+            <span class="crest__kicker">Chamber Calibration</span>
+            <h2 id="settings-heading" class="section-title">Settings</h2>
+            <p class="section-sub">Tune atmosphere, glow intensity, and motion comfort.</p>
           </header>
 
           <div class="settings-list">
-            <label class="setting-row" for="opt-ember-density">
-              <div class="setting-row__info">
-                <span class="setting-row__title">Ember Density</span>
-                <span class="setting-row__desc">Controls ambient volcanic sparks drifting across the cavern.</span>
+            <label class="setting-item" for="opt-ember-density">
+              <div class="setting-item__copy">
+                <span class="setting-item__title">Ember Density</span>
+                <span class="setting-item__desc">Ambient glowing sparks rising through the cavern.</span>
               </div>
-              <select id="opt-ember-density" class="setting-select" data-setting="emberDensity">
+              <select id="opt-ember-density" class="select-control" data-setting="emberDensity">
                 <option value="low">Low</option>
                 <option value="medium" selected>Balanced</option>
                 <option value="high">Rich</option>
               </select>
             </label>
 
-            <label class="setting-row" for="opt-lava-glow">
-              <div class="setting-row__info">
-                <span class="setting-row__title">Magma Fissure Glow</span>
-                <span class="setting-row__desc">Adjusts subsurface lava vein pulse intensity.</span>
+            <label class="setting-item" for="opt-lava-glow">
+              <div class="setting-item__copy">
+                <span class="setting-item__title">Magma Fissure Glow</span>
+                <span class="setting-item__desc">Subsurface lava vein illumination and bloom.</span>
               </div>
-              <input id="opt-lava-glow" type="checkbox" class="setting-toggle" data-setting="lavaGlow" checked />
+              <input id="opt-lava-glow" type="checkbox" class="toggle-control" data-setting="lavaGlow" checked />
             </label>
 
-            <label class="setting-row" for="opt-reduced-motion">
-              <div class="setting-row__info">
-                <span class="setting-row__title">Calm Motion</span>
-                <span class="setting-row__desc">Slows canvas drift and disables UI micro-animations.</span>
+            <label class="setting-item" for="opt-forge-audio">
+              <div class="setting-item__copy">
+                <span class="setting-item__title">Forge Ambience</span>
+                <span class="setting-item__desc">Subterranean rumble and thread tension cues.</span>
               </div>
-              <input id="opt-reduced-motion" type="checkbox" class="setting-toggle" data-setting="reducedMotion" />
+              <input id="opt-forge-audio" type="checkbox" class="toggle-control" data-setting="forgeAudio" checked />
+            </label>
+
+            <label class="setting-item" for="opt-reduced-motion">
+              <div class="setting-item__copy">
+                <span class="setting-item__title">Reduced Motion</span>
+                <span class="setting-item__desc">Calms particle drift and suppresses UI transitions.</span>
+              </div>
+              <input id="opt-reduced-motion" type="checkbox" class="toggle-control" data-setting="reducedMotion" />
             </label>
           </div>
 
-          <div class="menu-actions menu-actions--inline">
+          <div class="action-row action-row--single">
             <button type="button" class="btn btn--primary" data-action="back">
-              <span>Return</span>
+              <span class="btn__text">Done</span>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Architecture / System Shell Notes -->
-      <div id="screen-codex" class="menu-panel" data-screen="codex" role="dialog" aria-labelledby="codex-heading" hidden>
-        <div class="menu-panel__frame">
-          <header class="menu-header">
-            <span class="brand-crest__kicker">Initial Foundation</span>
-            <h2 id="codex-heading" class="menu-heading">Architecture Notes</h2>
+      <!-- 4. PAUSE OVERLAY -->
+      <div
+        id="screen-pause"
+        class="panel panel--overlay"
+        data-screen="pause"
+        role="dialog"
+        aria-labelledby="pause-heading"
+        hidden
+      >
+        <div class="panel__surface">
+          <header class="panel__header">
+            <span class="crest__kicker">Chamber Suspended</span>
+            <h2 id="pause-heading" class="section-title">Paused</h2>
+            <p id="pause-level-subtitle" class="section-sub">01 &middot; Basalt Vault</p>
           </header>
 
-          <div class="codex-grid">
-            <article class="codex-card">
-              <h3 class="codex-card__title">Responsive Stage</h3>
-              <p class="codex-card__body">
-                HiDPI-aware 2D Canvas scaled cleanly to the viewport with locked single-screen framing.
-              </p>
-            </article>
-            <article class="codex-card">
-              <h3 class="codex-card__title">Separated Layers</h3>
-              <p class="codex-card__body">
-                Dedicated DOM containers isolate HUD telemetry, interactive menus, and the Canvas surface.
-              </p>
-            </article>
-            <article class="codex-card">
-              <h3 class="codex-card__title">Modular Engine</h3>
-              <p class="codex-card__body">
-                Decoupled Theme, Stage, AmbientBackdrop, UIManager, and App lifecycle modules.
-              </p>
-            </article>
-          </div>
-
-          <div class="menu-actions menu-actions--inline">
-            <button type="button" class="btn btn--primary" data-action="back">
-              <span>Return</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Pause / Chamber Menu -->
-      <div id="screen-pause" class="menu-panel" data-screen="pause" role="dialog" aria-labelledby="pause-heading" hidden>
-        <div class="menu-panel__frame">
-          <header class="menu-header">
-            <span class="brand-crest__kicker">Chamber Suspended</span>
-            <h2 id="pause-heading" class="menu-heading">Forge Paused</h2>
-          </header>
-
-          <nav class="menu-actions" aria-label="Pause Menu">
+          <nav class="action-stack" aria-label="Pause Menu">
             <button type="button" class="btn btn--primary" data-action="resume">
-              <span>Resume Chamber</span>
-              <span class="btn__hint">Esc</span>
+              <span class="btn__text">Resume</span>
+              <span class="btn__meta">Esc</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-action="restart">
+              <span class="btn__text">Restart Chamber</span>
             </button>
             <button type="button" class="btn btn--secondary" data-screen-target="settings">
-              <span>Forge Settings</span>
+              <span class="btn__text">Settings</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-screen-target="levels">
+              <span class="btn__text">Level Selection</span>
             </button>
             <button type="button" class="btn btn--ghost" data-action="exit-to-title">
-              <span>Return to Title</span>
+              <span class="btn__text">Main Menu</span>
             </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- 5. VICTORY OVERLAY -->
+      <div
+        id="screen-victory"
+        class="panel panel--overlay panel--victory"
+        data-screen="victory"
+        role="dialog"
+        aria-labelledby="victory-heading"
+        hidden
+      >
+        <div class="panel__surface">
+          <header class="panel__header">
+            <div class="status-seal status-seal--victory" aria-hidden="true">
+              <span class="status-seal__core"></span>
+            </div>
+            <span class="crest__kicker">Lattice Stabilized</span>
+            <h2 id="victory-heading" class="section-title section-title--victory">Victory</h2>
+            <p id="victory-subtitle" class="section-sub">01 &middot; Basalt Vault forged cleanly.</p>
+          </header>
+
+          <div class="stat-trio" aria-label="Chamber Results">
+            <div class="stat-tile">
+              <span class="stat-tile__label">Time</span>
+              <span id="victory-stat-time" class="stat-tile__value">01:18</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile__label">Thread Left</span>
+              <span id="victory-stat-thread" class="stat-tile__value">64 m</span>
+            </div>
+            <div class="stat-tile stat-tile--highlight">
+              <span class="stat-tile__label">Progress</span>
+              <span id="victory-stat-progress" class="stat-tile__value">100%</span>
+            </div>
+          </div>
+
+          <nav class="action-stack" aria-label="Victory Actions">
+            <button id="btn-next-level" type="button" class="btn btn--primary" data-action="next-level">
+              <span class="btn__text">Next Chamber</span>
+              <span id="victory-next-meta" class="btn__meta">02 &middot; Magma Loom</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-action="restart">
+              <span class="btn__text">Replay Chamber</span>
+            </button>
+            <div class="action-split">
+              <button type="button" class="btn btn--ghost" data-screen-target="levels">
+                <span class="btn__text">Levels</span>
+              </button>
+              <button type="button" class="btn btn--ghost" data-action="exit-to-title">
+                <span class="btn__text">Main Menu</span>
+              </button>
+            </div>
+          </nav>
+        </div>
+      </div>
+
+      <!-- 6. FAILURE OVERLAY -->
+      <div
+        id="screen-failure"
+        class="panel panel--overlay panel--failure"
+        data-screen="failure"
+        role="dialog"
+        aria-labelledby="failure-heading"
+        hidden
+      >
+        <div class="panel__surface">
+          <header class="panel__header">
+            <div class="status-seal status-seal--failure" aria-hidden="true">
+              <span class="status-seal__core"></span>
+            </div>
+            <span class="crest__kicker crest__kicker--crimson">Thread Severed</span>
+            <h2 id="failure-heading" class="section-title section-title--failure">Chamber Failed</h2>
+            <p id="failure-subtitle" class="section-sub">
+              Spool exhausted before the obsidian lattice could lock.
+            </p>
+          </header>
+
+          <div class="stat-trio" aria-label="Attempt Summary">
+            <div class="stat-tile">
+              <span class="stat-tile__label">Progress</span>
+              <span id="failure-stat-progress" class="stat-tile__value">64%</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile__label">Time</span>
+              <span id="failure-stat-time" class="stat-tile__value">01:45</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile__label">Thread Left</span>
+              <span id="failure-stat-thread" class="stat-tile__value">0 m</span>
+            </div>
+          </div>
+
+          <nav class="action-stack" aria-label="Failure Actions">
+            <button type="button" class="btn btn--primary btn--crimson" data-action="restart">
+              <span class="btn__text">Retry Chamber</span>
+              <span class="btn__meta">Fresh Spool</span>
+            </button>
+            <div class="action-split">
+              <button type="button" class="btn btn--secondary" data-screen-target="levels">
+                <span class="btn__text">Level Selection</span>
+              </button>
+              <button type="button" class="btn btn--ghost" data-action="exit-to-title">
+                <span class="btn__text">Main Menu</span>
+              </button>
+            </div>
           </nav>
         </div>
       </div>

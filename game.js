@@ -5,17 +5,14 @@
    * Volcanic palette & visual constants shared by canvas modules.
    */
   const THEME = Object.freeze({
-    basaltTop: '#0b0a0e',
-    basaltMid: '#151219',
-    basaltLow: '#1d161b',
-    pillarFar: '#121016',
-    pillarNear: '#19151d',
-    pillarEdge: 'rgba(255, 134, 62, 0.12)',
+    basaltTop: '#0a090d',
+    basaltMid: '#141118',
+    basaltLow: '#1d151a',
+    pillarFar: '#110f15',
+    pillarNear: '#19141d',
+    pillarEdge: 'rgba(255, 134, 62, 0.14)',
     loomGrid: 'rgba(255, 168, 102, 0.045)',
-    lavaCore: '#ffd280',
-    lavaBright: '#ff7a29',
-    lavaDeep: '#8f1f0c',
-    emberColors: ['#ffd07b', '#ff8a2b', '#ff561a'],
+    emberColors: ['#ffd485', '#ff9436', '#ff571a'],
   });
 
   const EMBER_COUNTS = Object.freeze({
@@ -23,6 +20,91 @@
     medium: 36,
     high: 64,
   });
+
+  /**
+   * Chamber definitions driving Level Selection, HUD, and Victory/Failure overlays.
+   */
+  const CHAMBERS = Object.freeze([
+    {
+      id: 1,
+      code: '01',
+      name: 'Basalt Vault',
+      difficulty: 'Calm',
+      threadMax: 220,
+      threadSample: 180,
+      timeLimitSec: 120,
+      timeSampleSec: 105,
+      progressSample: 64,
+      unlocked: true,
+    },
+    {
+      id: 2,
+      code: '02',
+      name: 'Magma Loom',
+      difficulty: 'Steady',
+      threadMax: 200,
+      threadSample: 152,
+      timeLimitSec: 110,
+      timeSampleSec: 88,
+      progressSample: 48,
+      unlocked: true,
+    },
+    {
+      id: 3,
+      code: '03',
+      name: 'Obsidian Spire',
+      difficulty: 'Focused',
+      threadMax: 180,
+      threadSample: 130,
+      timeLimitSec: 95,
+      timeSampleSec: 74,
+      progressSample: 55,
+      unlocked: true,
+    },
+    {
+      id: 4,
+      code: '04',
+      name: 'Ember Conduit',
+      difficulty: 'Intense',
+      threadMax: 165,
+      threadSample: 118,
+      timeLimitSec: 90,
+      timeSampleSec: 69,
+      progressSample: 40,
+      unlocked: true,
+    },
+    {
+      id: 5,
+      code: '05',
+      name: 'Caldera Crucible',
+      difficulty: 'Locked',
+      threadMax: 150,
+      threadSample: 150,
+      timeLimitSec: 80,
+      timeSampleSec: 80,
+      progressSample: 0,
+      unlocked: false,
+    },
+    {
+      id: 6,
+      code: '06',
+      name: 'Core Nexus',
+      difficulty: 'Locked',
+      threadMax: 140,
+      threadSample: 140,
+      timeLimitSec: 75,
+      timeSampleSec: 75,
+      progressSample: 0,
+      unlocked: false,
+    },
+  ]);
+
+  function formatDuration(totalSeconds) {
+    const safe = Math.max(0, Math.floor(totalSeconds));
+    const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+    const secs = String(safe % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
+  }
 
   /**
    * Manages responsive Canvas sizing, HiDPI scaling, and viewport callbacks.
@@ -92,11 +174,10 @@
 
   /**
    * Renders the non-interactive volcanic underground atmosphere on the Canvas.
-   * Contains no gameplay logic.
    */
   class AmbientBackdrop {
     /**
-     * @param {{ emberDensity: string, lavaGlow: boolean, reducedMotion: boolean }} settings
+     * @param {{ emberDensity: string, lavaGlow: boolean, forgeAudio: boolean, reducedMotion: boolean }} settings
      */
     constructor(settings) {
       this.settings = settings;
@@ -127,7 +208,7 @@
     }
 
     update(dt) {
-      const motionScale = this.settings.reducedMotion ? 0.25 : 1;
+      const motionScale = this.settings.reducedMotion ? 0.22 : 1;
       const step = dt * motionScale;
       this.time += step;
 
@@ -166,7 +247,7 @@
 
       this.fissures = [
         [
-          { x: 0.06, y: 0.93 },
+          { x: 0.05, y: 0.93 },
           { x: 0.19, y: 0.88 },
           { x: 0.31, y: 0.91 },
           { x: 0.43, y: 0.87 },
@@ -175,7 +256,7 @@
           { x: 0.57, y: 0.88 },
           { x: 0.69, y: 0.91 },
           { x: 0.81, y: 0.87 },
-          { x: 0.94, y: 0.92 },
+          { x: 0.95, y: 0.92 },
         ],
       ];
     }
@@ -296,13 +377,13 @@
           ctx.lineTo(points[j].x * w, points[j].y * h);
         }
 
-        ctx.strokeStyle = `rgba(255, 86, 26, ${0.42 * pulse})`;
+        ctx.strokeStyle = `rgba(255, 87, 26, ${0.42 * pulse})`;
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.stroke();
 
-        ctx.strokeStyle = `rgba(255, 208, 123, ${0.85 * pulse})`;
+        ctx.strokeStyle = `rgba(255, 212, 133, ${0.85 * pulse})`;
         ctx.lineWidth = 1.6;
         ctx.stroke();
       }
@@ -311,11 +392,11 @@
 
     _drawForgeDais(ctx, w, h) {
       const cx = w * 0.5;
-      const cy = h * 0.54;
+      const cy = h * 0.53;
       const ringRadius = Math.min(w, h) * 0.16;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 138, 43, 0.16)';
+      ctx.strokeStyle = 'rgba(255, 148, 54, 0.16)';
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
@@ -347,12 +428,12 @@
   }
 
   /**
-   * Coordinates DOM transitions between dedicated Menu and HUD regions.
+   * Coordinates Main Menu, Level Selection, Settings, Game HUD, and Overlays.
    */
   class UIManager {
     /**
      * @param {{
-     *   onSettingsChange: (settings: { emberDensity: string, lavaGlow: boolean, reducedMotion: boolean }) => void
+     *   onSettingsChange: (settings: { emberDensity: string, lavaGlow: boolean, forgeAudio: boolean, reducedMotion: boolean }) => void
      * }} callbacks
      */
     constructor(callbacks) {
@@ -360,16 +441,42 @@
       this.body = document.body;
       this.hudArea = document.getElementById('hud-area');
       this.menuArea = document.getElementById('menu-area');
-      this.resolutionEl = document.getElementById('hud-resolution');
+      this.levelGrid = document.getElementById('level-grid');
       this.panels = Array.from(document.querySelectorAll('[data-screen]'));
 
-      this.state = 'menu'; // 'menu' | 'stage' | 'pause'
+      this.els = {
+        menuSelectedLevel: document.getElementById('menu-selected-level'),
+        levelsPlayBadge: document.getElementById('levels-play-badge'),
+        hudLevelNum: document.getElementById('hud-level-num'),
+        hudLevelName: document.getElementById('hud-level-name'),
+        hudThreadValue: document.getElementById('hud-thread-value'),
+        hudThreadBar: document.getElementById('hud-thread-bar'),
+        hudProgressValue: document.getElementById('hud-progress-value'),
+        hudProgressBar: document.getElementById('hud-progress-bar'),
+        hudTimer: document.getElementById('hud-timer'),
+        hudResolution: document.getElementById('hud-resolution'),
+        pauseLevelSubtitle: document.getElementById('pause-level-subtitle'),
+        victorySubtitle: document.getElementById('victory-subtitle'),
+        victoryTime: document.getElementById('victory-stat-time'),
+        victoryThread: document.getElementById('victory-stat-thread'),
+        victoryProgress: document.getElementById('victory-stat-progress'),
+        victoryNextBtn: document.getElementById('btn-next-level'),
+        victoryNextMeta: document.getElementById('victory-next-meta'),
+        failureSubtitle: document.getElementById('failure-subtitle'),
+        failureProgress: document.getElementById('failure-stat-progress'),
+        failureTime: document.getElementById('failure-stat-time'),
+        failureThread: document.getElementById('failure-stat-thread'),
+      };
+
+      this.state = 'menu'; // 'menu' | 'stage' | 'overlay'
       this.activeScreen = 'title';
       this.screenHistory = [];
+      this.selectedChamberId = CHAMBERS[0].id;
 
       this.settings = {
         emberDensity: 'medium',
         lavaGlow: true,
+        forgeAudio: true,
         reducedMotion: false,
       };
 
@@ -379,15 +486,31 @@
     }
 
     init() {
+      this._renderLevelGrid();
+      this._syncChamberUI();
+
       document.addEventListener('click', this._boundClick);
       document.addEventListener('change', this._boundChange);
       window.addEventListener('keydown', this._boundKeyDown);
       this._syncView();
     }
 
+    getSelectedChamber() {
+      return CHAMBERS.find((c) => c.id === this.selectedChamberId) || CHAMBERS[0];
+    }
+
+    selectChamber(chamberId) {
+      const target = CHAMBERS.find((c) => c.id === chamberId);
+      if (!target || !target.unlocked) return;
+
+      this.selectedChamberId = target.id;
+      this._renderLevelGrid();
+      this._syncChamberUI();
+    }
+
     updateResolution(width, height) {
-      if (this.resolutionEl) {
-        this.resolutionEl.textContent = `${width} × ${height}`;
+      if (this.els.hudResolution) {
+        this.els.hudResolution.textContent = `${width} × ${height}`;
       }
     }
 
@@ -412,13 +535,154 @@
       if (previous) {
         this.activeScreen = previous;
       } else {
-        this.activeScreen = this.state === 'pause' ? 'pause' : 'title';
+        this.activeScreen = this.state === 'overlay' ? 'pause' : 'title';
       }
       this._syncView();
     }
 
+    _enterChamberStage() {
+      this.screenHistory = [];
+      this._syncChamberUI();
+      this.setState('stage');
+    }
+
+    _openOverlay(screenName) {
+      this.screenHistory = [];
+      this._syncChamberUI();
+      this.setState('overlay', screenName);
+    }
+
+    _advanceToNextChamber() {
+      const currentIdx = CHAMBERS.findIndex((c) => c.id === this.selectedChamberId);
+      const next = CHAMBERS[currentIdx + 1];
+      if (next && next.unlocked) {
+        this.selectChamber(next.id);
+        this._enterChamberStage();
+      } else {
+        this.screenHistory = [];
+        this.setState('menu', 'levels');
+      }
+    }
+
+    _renderLevelGrid() {
+      if (!this.levelGrid) return;
+      this.levelGrid.innerHTML = '';
+
+      for (let i = 0; i < CHAMBERS.length; i += 1) {
+        const chamber = CHAMBERS[i];
+        const isSelected = chamber.id === this.selectedChamberId;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'level-card';
+        if (isSelected) card.classList.add('is-selected');
+        if (!chamber.unlocked) card.classList.add('is-locked');
+
+        card.disabled = !chamber.unlocked;
+        card.dataset.chamberId = String(chamber.id);
+        card.setAttribute('role', 'option');
+        card.setAttribute('aria-selected', String(isSelected));
+
+        card.innerHTML = `
+          <div class="level-card__top">
+            <span class="level-card__num">${chamber.code}</span>
+            <span class="level-card__tag">${chamber.difficulty}</span>
+          </div>
+          <h3 class="level-card__name">${chamber.name}</h3>
+          <div class="level-card__meta">
+            <span>${chamber.threadMax} m spool</span>
+            <span>${formatDuration(chamber.timeLimitSec)}</span>
+          </div>
+        `;
+
+        this.levelGrid.appendChild(card);
+      }
+    }
+
+    _syncChamberUI() {
+      const chamber = this.getSelectedChamber();
+      const label = `${chamber.code} · ${chamber.name}`;
+      const threadPct = Math.round((chamber.threadSample / chamber.threadMax) * 100);
+
+      if (this.els.menuSelectedLevel) this.els.menuSelectedLevel.textContent = label;
+      if (this.els.levelsPlayBadge) this.els.levelsPlayBadge.textContent = chamber.code;
+
+      if (this.els.hudLevelNum) this.els.hudLevelNum.textContent = chamber.code;
+      if (this.els.hudLevelName) this.els.hudLevelName.textContent = chamber.name;
+
+      if (this.els.hudThreadValue) {
+        this.els.hudThreadValue.textContent = `${chamber.threadSample} m`;
+      }
+      if (this.els.hudThreadBar) {
+        this.els.hudThreadBar.style.width = `${threadPct}%`;
+        const parent = this.els.hudThreadBar.parentElement;
+        if (parent) parent.setAttribute('aria-valuenow', String(threadPct));
+      }
+
+      if (this.els.hudProgressValue) {
+        this.els.hudProgressValue.textContent = `${chamber.progressSample}%`;
+      }
+      if (this.els.hudProgressBar) {
+        this.els.hudProgressBar.style.width = `${chamber.progressSample}%`;
+        const parent = this.els.hudProgressBar.parentElement;
+        if (parent) parent.setAttribute('aria-valuenow', String(chamber.progressSample));
+      }
+
+      if (this.els.hudTimer) {
+        this.els.hudTimer.textContent = formatDuration(chamber.timeSampleSec);
+      }
+
+      if (this.els.pauseLevelSubtitle) this.els.pauseLevelSubtitle.textContent = label;
+
+      // Victory overlay fields
+      if (this.els.victorySubtitle) {
+        this.els.victorySubtitle.textContent = `${label} forged cleanly.`;
+      }
+      if (this.els.victoryTime) {
+        this.els.victoryTime.textContent = formatDuration(
+          Math.max(12, chamber.timeLimitSec - chamber.timeSampleSec + 42)
+        );
+      }
+      if (this.els.victoryThread) {
+        this.els.victoryThread.textContent = `${Math.round(chamber.threadSample * 0.4)} m`;
+      }
+      if (this.els.victoryProgress) {
+        this.els.victoryProgress.textContent = '100%';
+      }
+
+      const nextChamber = CHAMBERS.find((c) => c.id === chamber.id + 1);
+      if (this.els.victoryNextBtn && this.els.victoryNextMeta) {
+        const hasUnlockedNext = Boolean(nextChamber && nextChamber.unlocked);
+        this.els.victoryNextBtn.disabled = !hasUnlockedNext;
+        this.els.victoryNextMeta.textContent = hasUnlockedNext
+          ? `${nextChamber.code} · ${nextChamber.name}`
+          : 'All Unlocked Cleared';
+      }
+
+      // Failure overlay fields
+      if (this.els.failureSubtitle) {
+        this.els.failureSubtitle.textContent = `${label} collapsed before the lattice could lock.`;
+      }
+      if (this.els.failureProgress) {
+        this.els.failureProgress.textContent = `${chamber.progressSample}%`;
+      }
+      if (this.els.failureTime) {
+        this.els.failureTime.textContent = formatDuration(chamber.timeSampleSec);
+      }
+      if (this.els.failureThread) {
+        this.els.failureThread.textContent = '0 m';
+      }
+    }
+
     _handleClick(event) {
       if (!(event.target instanceof Element)) return;
+
+      const chamberCard = event.target.closest('[data-chamber-id]');
+      if (chamberCard) {
+        const id = Number(chamberCard.dataset.chamberId);
+        this.selectChamber(id);
+        return;
+      }
 
       const screenTrigger = event.target.closest('[data-screen-target]');
       if (screenTrigger) {
@@ -430,15 +694,19 @@
       if (!actionTrigger) return;
 
       const action = actionTrigger.dataset.action;
-      if (action === 'enter-stage') {
-        this.screenHistory = [];
-        this.setState('stage');
+      if (action === 'play' || action === 'restart') {
+        this._enterChamberStage();
       } else if (action === 'pause') {
-        this.screenHistory = [];
-        this.setState('pause', 'pause');
+        this._openOverlay('pause');
       } else if (action === 'resume') {
         this.screenHistory = [];
         this.setState('stage');
+      } else if (action === 'preview-victory') {
+        this._openOverlay('victory');
+      } else if (action === 'preview-failure') {
+        this._openOverlay('failure');
+      } else if (action === 'next-level') {
+        this._advanceToNextChamber();
       } else if (action === 'exit-to-title') {
         this.screenHistory = [];
         this.setState('menu', 'title');
@@ -467,13 +735,11 @@
       if (event.key !== 'Escape') return;
 
       if (this.state === 'stage') {
-        this.screenHistory = [];
-        this.setState('pause', 'pause');
-      } else if (this.state === 'pause') {
-        if (this.activeScreen !== 'pause') {
+        this._openOverlay('pause');
+      } else if (this.state === 'overlay') {
+        if (this.screenHistory.length > 0) {
           this.goBack();
-        } else {
-          this.screenHistory = [];
+        } else if (this.activeScreen === 'pause') {
           this.setState('stage');
         }
       } else if (this.state === 'menu' && this.activeScreen !== 'title') {
@@ -484,8 +750,8 @@
     _syncView() {
       this.body.dataset.state = this.state;
 
-      const showHud = this.state === 'stage' || this.state === 'pause';
-      const showMenu = this.state === 'menu' || this.state === 'pause';
+      const showHud = this.state === 'stage' || this.state === 'overlay';
+      const showMenu = this.state === 'menu' || this.state === 'overlay';
 
       if (this.hudArea) {
         this.hudArea.setAttribute('aria-hidden', String(!showHud));
