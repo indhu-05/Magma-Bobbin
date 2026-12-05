@@ -21,6 +21,17 @@
           aria-label="Volcanic Threadworks 2D Canvas"
         ></canvas>
         <div class="stage-vignette" aria-hidden="true"></div>
+
+        <!-- Level Transition Briefing Overlay (pointer-events: none) -->
+        <div id="stage-transition" class="stage-transition" aria-hidden="true">
+          <div class="stage-transition__card">
+            <span id="transition-code" class="stage-transition__kicker">Chamber 01 &middot; Initiate</span>
+            <h2 id="transition-title" class="stage-transition__title">Basalt Vault</h2>
+            <p id="transition-pattern" class="stage-transition__pattern">Twin Crest &middot; 2-Step Sequence</p>
+            <div id="transition-specs" class="stage-transition__specs">300 m Spool &middot; Trace Mist</div>
+            <p id="transition-hint" class="stage-transition__hint">Drag smoothly to wind each highlighted bobbin</p>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -102,7 +113,7 @@
 
         <!-- Timer, Mute & Pause -->
         <div class="hud-cluster hud-cluster--right">
-          <div class="hud-pod hud-pod--timer">
+          <div id="hud-timer-pod" class="hud-pod hud-pod--timer" data-time-level="ok">
             <span class="hud-label">Timer</span>
             <span id="hud-timer" class="hud-value hud-value--mono hud-timer-readout">01:45</span>
           </div>
@@ -175,6 +186,21 @@
             <span id="menu-selected-level" class="selected-chamber-pill__value">01 &middot; Basalt Vault</span>
           </div>
 
+          <div class="forge-tips" aria-label="Quick Forge Guide">
+            <div class="forge-tip">
+              <span class="forge-tip__num">01</span>
+              <span class="forge-tip__text">Drag shuttle around bobbins</span>
+            </div>
+            <div class="forge-tip">
+              <span class="forge-tip__num">02</span>
+              <span class="forge-tip__text">Match order &amp; CW/CCW arrows</span>
+            </div>
+            <div class="forge-tip">
+              <span class="forge-tip__num">03</span>
+              <span class="forge-tip__text">Avoid vents &amp; red tension</span>
+            </div>
+          </div>
+
           <div class="divider" aria-hidden="true">
             <span class="divider__line"></span>
             <span class="divider__diamond"></span>
@@ -190,10 +216,14 @@
               <span class="btn__text">Level Selection</span>
               <span class="btn__meta">10 Chambers</span>
             </button>
-            <button type="button" class="btn btn--secondary" data-screen-target="settings">
-              <span class="btn__text">Settings</span>
-              <span class="btn__meta">Display &amp; Audio</span>
-            </button>
+            <div class="action-split">
+              <button type="button" class="btn btn--secondary" data-screen-target="guide">
+                <span class="btn__text">How to Play</span>
+              </button>
+              <button type="button" class="btn btn--secondary" data-screen-target="settings">
+                <span class="btn__text">Settings</span>
+              </button>
+            </div>
           </nav>
 
           <footer class="panel__footer">
@@ -315,6 +345,78 @@
         </div>
       </div>
 
+      <!-- 3B. HOW TO PLAY / FORGE GUIDE -->
+      <div
+        id="screen-guide"
+        class="panel panel--guide"
+        data-screen="guide"
+        role="dialog"
+        aria-labelledby="guide-heading"
+        hidden
+      >
+        <div class="panel__surface">
+          <header class="panel__header">
+            <span class="crest__kicker">Forge Field Manual</span>
+            <h2 id="guide-heading" class="section-title">How to Play</h2>
+            <p class="section-sub">Weave luminous magma seams cleanly before spool or tension gives out.</p>
+          </header>
+
+          <div class="guide-grid">
+            <div class="guide-card">
+              <span class="guide-card__badge">01</span>
+              <div class="guide-card__body">
+                <h3 class="guide-card__title">Wind Bobbins in Order</h3>
+                <p class="guide-card__desc">
+                  Drag with mouse or finger to pull the shuttle around numbered bobbins (<span class="guide-accent">01 &rarr; 02 &rarr; 03</span>). Reverse your loop cleanly to unwind mistakes.
+                </p>
+              </div>
+            </div>
+
+            <div class="guide-card">
+              <span class="guide-card__badge">02</span>
+              <div class="guide-card__body">
+                <h3 class="guide-card__title">Follow Direction &amp; Wrap Count</h3>
+                <p class="guide-card__desc">
+                  Gold arcs show required clockwise (<span class="guide-accent">CW</span>) or counter-clockwise (<span class="guide-accent">CCW</span>) turns. Multi-pattern levels unlock sequentially as seams lock.
+                </p>
+              </div>
+            </div>
+
+            <div class="guide-card">
+              <span class="guide-card__badge">03</span>
+              <div class="guide-card__body">
+                <h3 class="guide-card__title">Control Tension &amp; Spool</h3>
+                <p class="guide-card__desc">
+                  Fast whipping raises strain. Keep tension below each chamber&rsquo;s <span class="guide-accent">red cap marker</span> and watch your spool meter so you have thread left to finish.
+                </p>
+              </div>
+            </div>
+
+            <div class="guide-card">
+              <span class="guide-card__badge">04</span>
+              <div class="guide-card__body">
+                <h3 class="guide-card__title">Vents, Pillars &amp; Ash-Fog</h3>
+                <p class="guide-card__desc">
+                  Steer thread clear of glowing <span class="guide-accent">magma vents</span> and snagging pillars. Drifting fog fades indicators at range&mdash;bring your shuttle closer to clear mist.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="guide-keys">
+            <span><strong>Mouse / Touch</strong> Drag Shuttle</span>
+            <span><strong>M</strong> Mute / Unmute</span>
+            <span><strong>Esc</strong> Pause / Back</span>
+          </div>
+
+          <div class="action-row action-row--single">
+            <button type="button" class="btn btn--primary" data-action="back">
+              <span class="btn__text">Back</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- 4. PAUSE OVERLAY -->
       <div
         id="screen-pause"
@@ -339,9 +441,14 @@
             <button type="button" class="btn btn--secondary" data-action="restart">
               <span class="btn__text">Restart Chamber</span>
             </button>
-            <button type="button" class="btn btn--secondary" data-screen-target="settings">
-              <span class="btn__text">Settings</span>
-            </button>
+            <div class="action-split">
+              <button type="button" class="btn btn--secondary" data-screen-target="guide">
+                <span class="btn__text">How to Play</span>
+              </button>
+              <button type="button" class="btn btn--secondary" data-screen-target="settings">
+                <span class="btn__text">Settings</span>
+              </button>
+            </div>
             <button type="button" class="btn btn--secondary" data-screen-target="levels">
               <span class="btn__text">Level Selection</span>
             </button>

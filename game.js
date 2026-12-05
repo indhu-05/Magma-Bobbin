@@ -3829,10 +3829,17 @@
         hudProgressValue: document.getElementById('hud-progress-value'),
         hudProgressBar: document.getElementById('hud-progress-bar'),
         hudSeamTrack: document.getElementById('hud-seam-track'),
+        hudTimerPod: document.getElementById('hud-timer-pod'),
         hudTimer: document.getElementById('hud-timer'),
         hudHintPill: document.getElementById('hud-hint-pill'),
         hudStatusText: document.getElementById('hud-status-text'),
         hudResolution: document.getElementById('hud-resolution'),
+        stageTransition: document.getElementById('stage-transition'),
+        transitionCode: document.getElementById('transition-code'),
+        transitionTitle: document.getElementById('transition-title'),
+        transitionPattern: document.getElementById('transition-pattern'),
+        transitionSpecs: document.getElementById('transition-specs'),
+        transitionHint: document.getElementById('transition-hint'),
         pauseLevelSubtitle: document.getElementById('pause-level-subtitle'),
         screenVictory: document.getElementById('screen-victory'),
         victoryHeading: document.getElementById('victory-heading'),
@@ -3854,6 +3861,7 @@
       };
 
       this._lastSeamTrackKey = '';
+      this._transitionTimer = null;
 
       this.progressData = ProgressStorage.load();
       this.state = 'menu'; // 'menu' | 'stage' | 'overlay'
@@ -3869,6 +3877,7 @@
       this._boundClick = (event) => this._handleClick(event);
       this._boundChange = (event) => this._handleSettingChange(event);
       this._boundKeyDown = (event) => this._handleKeyDown(event);
+      this._boundStagePointerDown = () => this._hideStageTransition();
     }
 
     init() {
@@ -3880,6 +3889,10 @@
       document.addEventListener('click', this._boundClick);
       document.addEventListener('change', this._boundChange);
       window.addEventListener('keydown', this._boundKeyDown);
+      const canvasEl = document.getElementById('game-canvas');
+      if (canvasEl) {
+        canvasEl.addEventListener('pointerdown', this._boundStagePointerDown);
+      }
       this._syncView();
     }
 
@@ -4052,6 +4065,9 @@
       if (this.els.hudTimer) {
         this.els.hudTimer.textContent = formatDuration(data.timeRemainingSec);
       }
+      if (this.els.hudTimerPod) {
+        this.els.hudTimerPod.dataset.timeLevel = data.timeRemainingSec <= 15 ? 'low' : 'ok';
+      }
 
       if (this.els.hudStatusText) {
         this.els.hudStatusText.textContent = data.feedbackText;
@@ -4223,6 +4239,46 @@
       this._syncView();
     }
 
+    _showStageTransition(chamber) {
+      if (!this.els.stageTransition || !chamber) return;
+      if (this._transitionTimer !== null) {
+        window.clearTimeout(this._transitionTimer);
+        this._transitionTimer = null;
+      }
+      if (this.els.transitionCode) {
+        this.els.transitionCode.textContent = `Chamber ${chamber.code} · ${chamber.difficulty}`;
+      }
+      if (this.els.transitionTitle) {
+        this.els.transitionTitle.textContent = chamber.name;
+      }
+      if (this.els.transitionPattern) {
+        const count = (chamber.pattern || []).length;
+        this.els.transitionPattern.textContent = `${chamber.patternName} · ${count}-Step Sequence`;
+      }
+      if (this.els.transitionSpecs) {
+        this.els.transitionSpecs.textContent = `${chamber.threadMax} m Spool · ≤${chamber.maxTensionPct}% Tension · ${chamber.fog.label}`;
+      }
+      if (this.els.transitionHint) {
+        this.els.transitionHint.textContent = chamber.instructions || chamber.objective;
+      }
+
+      this.els.stageTransition.classList.add('is-visible');
+      const durationMs = this.settings.reducedMotion ? 750 : 1450;
+      this._transitionTimer = window.setTimeout(() => {
+        this._hideStageTransition();
+      }, durationMs);
+    }
+
+    _hideStageTransition() {
+      if (this._transitionTimer !== null) {
+        window.clearTimeout(this._transitionTimer);
+        this._transitionTimer = null;
+      }
+      if (this.els.stageTransition) {
+        this.els.stageTransition.classList.remove('is-visible');
+      }
+    }
+
     _enterChamberStage(chamberId = null) {
       if (chamberId !== null) {
         this.selectChamber(chamberId);
@@ -4234,6 +4290,7 @@
       this.screenHistory = [];
       this._syncChamberLabels();
       this.setState('stage');
+      this._showStageTransition(chamber);
       if (typeof this.callbacks.onStartChamber === 'function') {
         this.callbacks.onStartChamber(chamber);
       }
@@ -4247,6 +4304,7 @@
       ) {
         return;
       }
+      this._hideStageTransition();
       this._disarmResetButton();
       this.overlayOrigin =
         screenName === 'victory' || screenName === 'failure' ? screenName : 'pause';
@@ -4495,6 +4553,9 @@
     }
 
     _syncView() {
+      if (this.state !== 'stage') {
+        this._hideStageTransition();
+      }
       this.body.dataset.state = this.state;
       this.body.dataset.gameState = this.getGameState();
 
@@ -4517,9 +4578,14 @@
     }
 
     destroy() {
+      this._hideStageTransition();
       document.removeEventListener('click', this._boundClick);
       document.removeEventListener('change', this._boundChange);
       window.removeEventListener('keydown', this._boundKeyDown);
+      const canvasEl = document.getElementById('game-canvas');
+      if (canvasEl) {
+        canvasEl.removeEventListener('pointerdown', this._boundStagePointerDown);
+      }
     }
   }
 
