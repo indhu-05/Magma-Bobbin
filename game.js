@@ -591,8 +591,14 @@
 
     clientToLogical(clientX, clientY) {
       const rect = this.canvas.getBoundingClientRect();
-      const lx = (clientX - rect.left - this.offsetX) / this.scale;
-      const ly = (clientY - rect.top - this.offsetY) / this.scale;
+      if (rect.width <= 1 || rect.height <= 1) {
+        return { x: LOGICAL_WIDTH * 0.5, y: LOGICAL_HEIGHT * 0.5 };
+      }
+      const scale = Math.max(0.01, Math.min(rect.width / LOGICAL_WIDTH, rect.height / LOGICAL_HEIGHT));
+      const offsetX = (rect.width - LOGICAL_WIDTH * scale) * 0.5;
+      const offsetY = (rect.height - LOGICAL_HEIGHT * scale) * 0.5;
+      const lx = (clientX - rect.left - offsetX) / scale;
+      const ly = (clientY - rect.top - offsetY) / scale;
       return {
         x: MathUtil.clamp(lx, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX),
         y: MathUtil.clamp(ly, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY),
@@ -1194,6 +1200,7 @@
       this._ventHazardActive = false;
       this._wrongDirectionActive = false;
       this._outOfOrderActive = false;
+      this._overWindActive = false;
       this._insufficientThread = false;
       this._spoolTaut = false;
       this._spoolExhaustedTimer = 0;
@@ -1216,6 +1223,12 @@
       this._boundPointerDown = (e) => this._onPointerDown(e);
       this._boundPointerMove = (e) => this._onPointerMove(e);
       this._boundPointerUp = (e) => this._onPointerUp(e);
+      this._boundBlur = () => this._releasePointer();
+      this._boundVisibility = () => {
+        if (document.visibilityState === 'hidden') {
+          this._releasePointer();
+        }
+      };
 
       // Cached glow sprites for smooth zero-allocation rendering
       this._glowGold = SpriteCache.createRadialGlow(128, [
@@ -1246,6 +1259,8 @@
       window.addEventListener('pointermove', this._boundPointerMove);
       window.addEventListener('pointerup', this._boundPointerUp);
       window.addEventListener('pointercancel', this._boundPointerUp);
+      window.addEventListener('blur', this._boundBlur);
+      document.addEventListener('visibilitychange', this._boundVisibility);
     }
 
     loadChamber(chamber) {
@@ -1258,7 +1273,9 @@
       const startY = MathUtil.clamp(this.origin.y - 44, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY);
       this.tip = { x: this.origin.x, y: startY, vx: 0, vy: 0, angle: -Math.PI * 0.5 };
 
-      this.pointer = { active: false, id: null, x: this.tip.x, y: this.tip.y };
+      this._releasePointer();
+      this.pointer.x = this.tip.x;
+      this.pointer.y = this.tip.y;
       this.anchors = [{ x: this.origin.x, y: this.origin.y, bobbinId: null, angle: 0, side: 0 }];
 
       this.bobbins = chamber.bobbins.map((b, index) => ({
@@ -1336,17 +1353,27 @@
     setPaused(isPaused) {
       this.paused = isPaused;
       if (isPaused) {
-        this.pointer.active = false;
-        this.pointer.id = null;
+        this._releasePointer();
       }
     }
 
     stop() {
       this.active = false;
       this.paused = true;
+      this._releasePointer();
+      this._finale.active = false;
+    }
+
+    _releasePointer() {
+      if (this.pointer.id !== null) {
+        try {
+          this.stage.canvas.releasePointerCapture(this.pointer.id);
+        } catch (_) {
+          // Ignore if capture already released
+        }
+      }
       this.pointer.active = false;
       this.pointer.id = null;
-      this._finale.active = false;
     }
 
     update(dt) {
@@ -1430,6 +1457,12 @@
     _onPointerDown(event) {
       if (!this.active || this.paused) return;
       if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
+      if (this.pointer.active && this.pointer.id !== null && event.pointerId !== this.pointer.id) {
+        return;
+      }
+      if (event.cancelable) {
+        event.preventDefault();
+      }
 
       const pos = this.stage.clientToLogical(event.clientX, event.clientY);
       this.pointer.active = true;
@@ -1455,8 +1488,7 @@
 
     _onPointerUp(event) {
       if (this.pointer.id !== null && event.pointerId !== this.pointer.id) return;
-      this.pointer.active = false;
-      this.pointer.id = null;
+      this._releasePointer();
     }
 
     _moveShuttle(dt) {
@@ -1494,10 +1526,32 @@
 
         if (lockedUsed + nextSpan > this.threadMaxPx && nextSpan > curSpan) {
           this._spoolTaut = true;
-          if (Math.random() < 0.35) {
-            this._spawnSparks(this.tip.x, this.tip.y, 1, '#ff9436');
+          const maxSpan = Math.max(0, this.threadMaxPx - lockedUsed);
+          if (maxSpan > 1e-3 && nextSpan > 1e-4) {
+            const dxMax = nx - last.x;
+            const dyMax = ny - last.y;
+            const projX = last.x + (dxMax / nextSpan) * maxSpan;
+            const projY = last.y + (dyMax / nextSpan) * maxSpan;
+            const clamped = this._resolveSolidCollisions(projX, projY);
+            const clampedSpan = Math.hypot(clamped.x - last.x, clamped.y - last.y);
+            if (
+              lockedUsed + clampedSpan <= this.threadMaxPx + 0.5 &&
+              !this._findBlockingPillar(last.x, last.y, clamped.x, clamped.y)
+            ) {
+              nx = clamped.x;
+              ny = clamped.y;
+            } else {
+              if (Math.random() < 0.35) {
+                this._spawnSparks(this.tip.x, this.tip.y, 1, '#ff9436');
+              }
+              break;
+            }
+          } else {
+            if (Math.random() < 0.35) {
+              this._spawnSparks(this.tip.x, this.tip.y, 1, '#ff9436');
+            }
+            break;
           }
-          break;
         }
 
         const snagPillar = this._findBlockingPillar(last.x, last.y, nx, ny);
@@ -1525,42 +1579,44 @@
     }
 
     _resolveSolidCollisions(x, y) {
-      let rx = x;
-      let ry = y;
+      let rx = MathUtil.clamp(x, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX);
+      let ry = MathUtil.clamp(y, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY);
 
-      for (let i = 0; i < this.bobbins.length; i += 1) {
-        const b = this.bobbins[i];
-        const minD = b.coreR + this.shuttleR;
-        const dx = rx - b.x;
-        const dy = ry - b.y;
-        const d = Math.hypot(dx, dy);
-        if (d < minD) {
-          const nx = d > 1e-4 ? dx / d : 0;
-          const ny = d > 1e-4 ? dy / d : -1;
-          rx = b.x + nx * minD;
-          ry = b.y + ny * minD;
+      for (let pass = 0; pass < 2; pass += 1) {
+        for (let i = 0; i < this.bobbins.length; i += 1) {
+          const b = this.bobbins[i];
+          const minD = b.coreR + this.shuttleR;
+          const dx = rx - b.x;
+          const dy = ry - b.y;
+          const d = Math.hypot(dx, dy);
+          if (d < minD) {
+            const nx = d > 1e-4 ? dx / d : 0;
+            const ny = d > 1e-4 ? dy / d : -1;
+            rx = b.x + nx * minD;
+            ry = b.y + ny * minD;
+          }
         }
+
+        for (let i = 0; i < this.pillars.length; i += 1) {
+          const p = this.pillars[i];
+          const minD = p.r + this.shuttleR;
+          const dx = rx - p.x;
+          const dy = ry - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < minD) {
+            const nx = d > 1e-4 ? dx / d : 0;
+            const ny = d > 1e-4 ? dy / d : -1;
+            rx = p.x + nx * minD;
+            ry = p.y + ny * minD;
+            this._snagActive = true;
+          }
+        }
+
+        rx = MathUtil.clamp(rx, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX);
+        ry = MathUtil.clamp(ry, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY);
       }
 
-      for (let i = 0; i < this.pillars.length; i += 1) {
-        const p = this.pillars[i];
-        const minD = p.r + this.shuttleR;
-        const dx = rx - p.x;
-        const dy = ry - p.y;
-        const d = Math.hypot(dx, dy);
-        if (d < minD) {
-          const nx = d > 1e-4 ? dx / d : 0;
-          const ny = d > 1e-4 ? dy / d : -1;
-          rx = p.x + nx * minD;
-          ry = p.y + ny * minD;
-          this._snagActive = true;
-        }
-      }
-
-      return {
-        x: MathUtil.clamp(rx, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX),
-        y: MathUtil.clamp(ry, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY),
-      };
+      return { x: rx, y: ry };
     }
 
     _findBlockingPillar(ax, ay, bx, by) {
@@ -1574,10 +1630,24 @@
     }
 
     _trySlideAroundPillar(last, curX, curY, stepX, stepY, pillar) {
-      const candidates = [
-        { x: curX + stepX, y: curY },
-        { x: curX, y: curY + stepY },
-      ];
+      const candidates = [];
+      const stepLen = Math.hypot(stepX, stepY);
+      const rdx = curX - pillar.x;
+      const rdy = curY - pillar.y;
+      const rDist = Math.hypot(rdx, rdy);
+      if (rDist > 1e-4 && stepLen > 1e-4) {
+        const nx = rdx / rDist;
+        const ny = rdy / rDist;
+        const txA = -ny;
+        const tyA = nx;
+        const dotA = txA * stepX + tyA * stepY;
+        const sign = dotA >= 0 ? 1 : -1;
+        candidates.push({ x: curX + txA * sign * stepLen, y: curY + tyA * sign * stepLen });
+        candidates.push({ x: curX - txA * sign * stepLen, y: curY - tyA * sign * stepLen });
+      }
+      candidates.push({ x: curX + stepX, y: curY });
+      candidates.push({ x: curX, y: curY + stepY });
+
       for (let i = 0; i < candidates.length; i += 1) {
         const c = this._resolveSolidCollisions(
           MathUtil.clamp(candidates[i].x, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX),
@@ -1624,7 +1694,8 @@
               b.x,
               b.y,
               b.coreR - 2
-            )
+            ) &&
+            !this._findBlockingPillar(prev.x, prev.y, this.tip.x, this.tip.y)
           ) {
             this.anchors.pop();
             continue;
@@ -1636,7 +1707,7 @@
 
     _wrapThread() {
       let guard = 0;
-      while (guard < 16) {
+      while (guard < 16 && this.anchors.length < 360) {
         guard += 1;
         const last = this.anchors[this.anchors.length - 1];
         let bestHit = null;
@@ -1781,6 +1852,7 @@
       const incorrectSections = [];
       this._wrongDirectionActive = false;
       this._outOfOrderActive = false;
+      this._overWindActive = false;
 
       // Reset step states
       for (let i = 0; i < steps.length; i += 1) {
@@ -1851,6 +1923,9 @@
           } else if (validLocked >= expected.wraps - 0.1) {
             expected.status = 'completed';
             expected.progress = 1;
+            if (validVisual > expected.wraps + 0.65 && stepIdx < steps.length - 1) {
+              this._overWindActive = true;
+            }
             if (b) {
               b.validWraps = Math.max(expected.wraps, validVisual);
               b.completed = true;
@@ -1940,10 +2015,12 @@
 
     _checkVentHazards() {
       if (this.vents.length === 0) return;
+      const tipMargin = this.shuttleR - 1;
 
       for (let i = 0; i < this.vents.length; i += 1) {
         const vent = this.vents[i];
-        if (Math.hypot(this.tip.x - vent.x, this.tip.y - vent.y) <= vent.r + this.shuttleR) {
+        const segHitR = Math.max(4, vent.r - 2);
+        if (Math.hypot(this.tip.x - vent.x, this.tip.y - vent.y) <= vent.r + tipMargin) {
           this._ventHazardActive = true;
           if (Math.random() < 0.5) {
             this._spawnSparks(this.tip.x, this.tip.y, 2, '#ff4524');
@@ -1954,14 +2031,14 @@
         for (let j = 1; j < this.anchors.length; j += 1) {
           const a = this.anchors[j - 1];
           const b = this.anchors[j];
-          if (MathUtil.segmentIntersectsCircle(a.x, a.y, b.x, b.y, vent.x, vent.y, vent.r)) {
+          if (MathUtil.segmentIntersectsCircle(a.x, a.y, b.x, b.y, vent.x, vent.y, segHitR)) {
             this._ventHazardActive = true;
             return;
           }
         }
 
         const last = this.anchors[this.anchors.length - 1];
-        if (MathUtil.segmentIntersectsCircle(last.x, last.y, this.tip.x, this.tip.y, vent.x, vent.y, vent.r)) {
+        if (MathUtil.segmentIntersectsCircle(last.x, last.y, this.tip.x, this.tip.y, vent.x, vent.y, segHitR)) {
           this._ventHazardActive = true;
           return;
         }
@@ -2050,6 +2127,12 @@
         this._setFeedback(
           `Critical tension (${Math.round(this.maxTension * 100)}% limit) — slow drag or clear snag!`,
           'danger',
+          0.4
+        );
+      } else if (this._overWindActive && activeStep) {
+        this._setFeedback(
+          `Extra wraps on completed bobbin — advance to Seam 0${activeStep.index + 1} (${activeStep.label})`,
+          'warn',
           0.4
         );
       } else if (this._insufficientThread) {
@@ -3038,6 +3121,8 @@
       window.removeEventListener('pointermove', this._boundPointerMove);
       window.removeEventListener('pointerup', this._boundPointerUp);
       window.removeEventListener('pointercancel', this._boundPointerUp);
+      window.removeEventListener('blur', this._boundBlur);
+      document.removeEventListener('visibilitychange', this._boundVisibility);
     }
   }
 
@@ -3420,6 +3505,13 @@
     }
 
     _openOverlay(screenName) {
+      if (
+        screenName === 'pause' &&
+        typeof this.callbacks.canPause === 'function' &&
+        !this.callbacks.canPause()
+      ) {
+        return;
+      }
       this.screenHistory = [];
       this._syncChamberLabels();
       this.setState('overlay', screenName);
@@ -3681,6 +3773,7 @@
             this.engine.setPaused(paused);
           }
         },
+        canPause: () => !this.engine || !this.engine._finale.active,
         onExitChamber: () => {
           if (this.engine) {
             this.engine.stop();
