@@ -600,6 +600,10 @@
       this._ventHazardActive = false;
       this._wrongDirectionActive = false;
       this._outOfOrderActive = false;
+      this._insufficientThread = false;
+      this._spoolTaut = false;
+      this._spoolExhaustedTimer = 0;
+      this._overTensionTimer = 0;
       this._completionFlash = 0;
       this.seamState = {
         steps: [],
@@ -668,12 +672,16 @@
 
       this.threadMaxPx = chamber.threadMax * PIXELS_PER_METER;
       this.threadUsedPx = Math.hypot(this.tip.x - this.origin.x, this.tip.y - this.origin.y);
-      this.tension = 0.12;
+      this.tension = 0.14;
       this.timeRemaining = chamber.timeLimitSec;
       this.elapsedSec = 0;
       this.progress = 0;
       this._lastCompletedCount = 0;
       this._outOfOrderActive = false;
+      this._insufficientThread = false;
+      this._spoolTaut = false;
+      this._spoolExhaustedTimer = 0;
+      this._overTensionTimer = 0;
       this._completionFlash = 0;
 
       const firstStep = this.seamState.steps[0];
@@ -721,6 +729,7 @@
 
       this._snagActive = false;
       this._ventHazardActive = false;
+      this._spoolTaut = false;
 
       if (this.pointer.active) {
         this._moveShuttle(dt);
@@ -731,12 +740,13 @@
 
       this._recomputeLengthAndWraps();
       this._checkVentHazards();
+      this._checkThreadSufficiency();
       this._updateTension(dt);
       this._updateBobbinVisuals(dt);
       this._evaluateFeedback();
       this._emitTelemetry();
 
-      this._checkOutcome();
+      this._checkOutcome(dt);
     }
 
     render(ctx) {
@@ -816,8 +826,20 @@
         nx = resolved.x;
         ny = resolved.y;
 
-        // Check if live segment crosses any basalt pillar
+        // Check if live segment crosses any basalt pillar or exceeds spool supply
         const last = this.anchors[this.anchors.length - 1];
+        const curSpan = Math.hypot(this.tip.x - last.x, this.tip.y - last.y);
+        const nextSpan = Math.hypot(nx - last.x, ny - last.y);
+        const lockedUsed = Math.max(0, this.threadUsedPx - curSpan);
+
+        if (lockedUsed + nextSpan > this.threadMaxPx && nextSpan > curSpan) {
+          this._spoolTaut = true;
+          if (Math.random() < 0.35) {
+            this._spawnSparks(this.tip.x, this.tip.y, 1, '#ff9436');
+          }
+          break;
+        }
+
         const snagPillar = this._findBlockingPillar(last.x, last.y, nx, ny);
         if (snagPillar) {
           this._snagActive = true;
@@ -1266,22 +1288,48 @@
       }
     }
 
+    _checkThreadSufficiency() {
+      const remainingPx = Math.max(0, this.threadMaxPx - this.threadUsedPx);
+      const steps = this.seamState.steps;
+      let neededPx = 0;
+      let prevX = this.tip.x;
+      let prevY = this.tip.y;
+
+      for (let i = this.seamState.activeStepIndex; i < steps.length; i += 1) {
+        const step = steps[i];
+        if (step.status === 'completed') continue;
+        const b = this._getBobbin(step.bobbinId);
+        if (!b) continue;
+
+        const distToBobbin = Math.max(0, Math.hypot(b.x - prevX, b.y - prevY) - b.wrapR);
+        const remainingTurns = Math.max(0, step.wraps * (1 - step.progress));
+        neededPx += distToBobbin + remainingTurns * Math.PI * 2 * b.wrapR * 0.88;
+        prevX = b.x;
+        prevY = b.y;
+      }
+
+      this._insufficientThread =
+        this.seamState.completedCount < steps.length && remainingPx < neededPx * 0.9;
+    }
+
     _updateTension(dt) {
       const speed = Math.hypot(this.tip.vx, this.tip.vy);
       const speedFactor = MathUtil.clamp(speed / 760, 0, 1);
       const spoolRatio = MathUtil.clamp(this.threadUsedPx / this.threadMaxPx, 0, 1);
-      const baseline = 0.12 + speedFactor * 0.14 + spoolRatio * 0.16;
+      const lowSpoolStrain = spoolRatio > 0.78 ? (spoolRatio - 0.78) * 0.42 : 0;
+      const baseline = 0.12 + speedFactor * 0.15 + spoolRatio * 0.12 + lowSpoolStrain;
 
       let rate = 0;
       if (this._ventHazardActive) rate += 0.62;
       if (this._snagActive) rate += 0.44;
       if (this._wrongDirectionActive) rate += 0.34;
       if (this._outOfOrderActive) rate += 0.28;
+      if (this._spoolTaut) rate += 0.48;
 
       if (rate > 0) {
         this.tension = MathUtil.clamp(this.tension + rate * dt, baseline, 1);
       } else {
-        const relax = (baseline - this.tension) * Math.min(1, 3.2 * dt);
+        const relax = (baseline - this.tension) * Math.min(1, 3.4 * dt);
         this.tension = MathUtil.clamp(this.tension + relax, 0.08, 1);
       }
     }
@@ -1298,6 +1346,8 @@
       const activeStep = this.seamState.steps[this.seamState.activeStepIndex];
       if (this._ventHazardActive) {
         this._setFeedback('Magma vent contact — pull thread clear!', 'danger', 0.4);
+      } else if (this._spoolTaut || this.threadMaxPx - this.threadUsedPx <= 4) {
+        this._setFeedback('Spool limit reached — unwind to recover slack!', 'danger', 0.45);
       } else if (this._outOfOrderActive && activeStep) {
         this._setFeedback(
           `Wrong seam order — unwind & wrap Seam 0${activeStep.index + 1} (${activeStep.label}) first`,
@@ -1312,8 +1362,12 @@
         );
       } else if (this._snagActive) {
         this._setFeedback('Thread snagged on basalt pillar — tension rising', 'warn', 0.4);
-      } else if (this.threadMaxPx - this.threadUsedPx < this.threadMaxPx * 0.14) {
-        this._setFeedback('Low spool remaining — tighten your route', 'warn', 0.4);
+      } else if (this.tension >= 0.78) {
+        this._setFeedback('Critical tension — slow drag or clear snag!', 'danger', 0.4);
+      } else if (this._insufficientThread) {
+        this._setFeedback('Insufficient spool for remaining seams — unwind excess slack', 'warn', 0.45);
+      } else if (this.threadMaxPx - this.threadUsedPx < this.threadMaxPx * 0.16) {
+        this._setFeedback('Low spool remaining — keep route tight', 'warn', 0.4);
       }
     }
 
@@ -1323,7 +1377,7 @@
       this.feedback.ttl = ttl;
     }
 
-    _checkOutcome() {
+    _checkOutcome(dt) {
       const remainingM = Math.max(0, (this.threadMaxPx - this.threadUsedPx) / PIXELS_PER_METER);
       const steps = this.seamState.steps;
       const patternComplete =
@@ -1348,12 +1402,24 @@
         return;
       }
 
+      if (this.tension >= 0.985) {
+        this._overTensionTimer += dt;
+      } else {
+        this._overTensionTimer = Math.max(0, this._overTensionTimer - dt * 2);
+      }
+
+      if (remainingM <= 0.4 || this._spoolTaut) {
+        this._spoolExhaustedTimer += dt;
+      } else {
+        this._spoolExhaustedTimer = Math.max(0, this._spoolExhaustedTimer - dt * 2);
+      }
+
       let failReason = null;
-      if (this.tension >= 0.995) {
+      if (this._overTensionTimer >= 0.28) {
         failReason = this._ventHazardActive
           ? 'Magma vent heat severed the filament.'
           : 'Thread tension exceeded breaking point.';
-      } else if (remainingM <= 0.2) {
+      } else if (this._spoolExhaustedTimer >= 0.65) {
         failReason = 'Spool exhausted before the seam pattern could lock.';
       } else if (this.timeRemaining <= 0) {
         failReason = 'Chamber timer expired before stabilization.';
@@ -1379,11 +1445,36 @@
     _emitTelemetry() {
       if (typeof this.callbacks.onTelemetry !== 'function') return;
       const threadLeftPx = Math.max(0, this.threadMaxPx - this.threadUsedPx);
+      const threadPct = Math.round((threadLeftPx / this.threadMaxPx) * 100);
+      const tensionPct = Math.round(this.tension * 100);
+
+      const spoolLevel =
+        this._spoolTaut || threadPct <= 6 || this._insufficientThread
+          ? 'critical'
+          : threadPct <= 22
+          ? 'low'
+          : 'ok';
+
+      const spoolLabel =
+        this._spoolTaut || threadPct <= 6
+          ? 'Exhausted'
+          : this._insufficientThread
+          ? 'Insufficient'
+          : threadPct <= 22
+          ? 'Low'
+          : 'Sufficient';
+
+      const tensionLabel =
+        tensionPct >= 78 ? 'Critical' : tensionPct >= 50 ? 'Taut' : 'Calm';
+
       this.callbacks.onTelemetry({
         chamber: this.chamber,
         threadLeftM: Math.round(threadLeftPx / PIXELS_PER_METER),
-        threadPct: Math.round((threadLeftPx / this.threadMaxPx) * 100),
-        tensionPct: Math.round(this.tension * 100),
+        threadPct,
+        spoolLevel,
+        spoolLabel,
+        tensionPct,
+        tensionLabel,
         progressPct: Math.round(this.progress * 100),
         timeRemainingSec: this.timeRemaining,
         feedbackText: this.feedback.text,
@@ -1520,14 +1611,97 @@
       }
     }
 
+    _drawSeamBlueprint(ctx) {
+      const steps = this.seamState.steps;
+      if (!steps || steps.length === 0) return;
+
+      let prevX = this.origin.x;
+      let prevY = this.origin.y;
+
+      for (let i = 0; i < steps.length; i += 1) {
+        const step = steps[i];
+        const b = this._getBobbin(step.bobbinId);
+        if (!b) continue;
+
+        ctx.save();
+        if (step.status === 'completed') {
+          ctx.strokeStyle = 'rgba(255, 212, 133, 0.34)';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([]);
+        } else if (i === this.seamState.activeStepIndex) {
+          ctx.strokeStyle = 'rgba(255, 148, 54, 0.48)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 8]);
+          ctx.lineDashOffset = -this.time * 28;
+        } else {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 9]);
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        // Midpoint directional arrow for the active seam link
+        if (i === this.seamState.activeStepIndex) {
+          const mx = (prevX + b.x) * 0.5;
+          const my = (prevY + b.y) * 0.5;
+          const ang = Math.atan2(b.y - prevY, b.x - prevX);
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(255, 212, 133, 0.72)';
+          ctx.beginPath();
+          ctx.moveTo(mx + Math.cos(ang) * 7, my + Math.sin(ang) * 7);
+          ctx.lineTo(mx - Math.cos(ang - 0.55) * 6, my - Math.sin(ang - 0.55) * 6);
+          ctx.lineTo(mx - Math.cos(ang + 0.55) * 6, my - Math.sin(ang + 0.55) * 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
+        prevX = b.x;
+        prevY = b.y;
+      }
+    }
+
     _drawOriginSpool(ctx) {
       const { x, y } = this.origin;
+      const remainingRatio = MathUtil.clamp(
+        (this.threadMaxPx - this.threadUsedPx) / Math.max(1, this.threadMaxPx),
+        0,
+        1
+      );
+
       ctx.save();
 
-      ctx.fillStyle = 'rgba(255, 148, 54, 0.16)';
+      ctx.fillStyle = this._insufficientThread
+        ? 'rgba(255, 68, 38, 0.22)'
+        : 'rgba(255, 148, 54, 0.16)';
       ctx.beginPath();
-      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.arc(x, y, 27, 0, Math.PI * 2);
       ctx.fill();
+
+      // Supply gauge ring
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (remainingRatio > 0.01) {
+        ctx.strokeStyle =
+          remainingRatio <= 0.12 || this._insufficientThread
+            ? '#ff4d36'
+            : remainingRatio <= 0.28
+            ? '#ff9436'
+            : '#ffd485';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(x, y, 22, -Math.PI * 0.5, -Math.PI * 0.5 + remainingRatio * Math.PI * 2);
+        ctx.stroke();
+      }
 
       ctx.fillStyle = '#1b1620';
       ctx.strokeStyle = '#ff9436';
@@ -1549,26 +1723,41 @@
       for (let i = 0; i < this.bobbins.length; i += 1) {
         const b = this.bobbins[i];
         const ratio = MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1);
+        const hasError = b.invalidReverse || b.outOfOrder;
 
         ctx.save();
 
         // Radiant aura
-        const auraColor = b.invalidReverse
-          ? 'rgba(224, 52, 34, 0.35)'
+        const auraColor = hasError
+          ? 'rgba(224, 52, 34, 0.42)'
           : b.completed
-          ? 'rgba(255, 208, 112, 0.34)'
-          : `rgba(255, 134, 54, ${0.14 + b.glowPulse * 0.22})`;
+          ? 'rgba(255, 208, 112, 0.36)'
+          : b.isCurrentTarget
+          ? `rgba(255, 162, 66, ${0.26 + Math.sin(this.time * 4) * 0.08})`
+          : `rgba(255, 134, 54, ${0.12 + b.glowPulse * 0.2})`;
 
-        const aura = ctx.createRadialGradient(b.x, b.y, b.coreR * 0.4, b.x, b.y, b.collarR + 22);
+        const aura = ctx.createRadialGradient(b.x, b.y, b.coreR * 0.4, b.x, b.y, b.collarR + 24);
         aura.addColorStop(0, auraColor);
         aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.collarR + 22, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, b.collarR + 24, 0, Math.PI * 2);
         ctx.fill();
 
+        // Active target pulsing ring
+        if (b.isCurrentTarget && !b.completed && !hasError) {
+          const targetR = b.collarR + 17 + Math.sin(this.time * 4.5) * 2.5;
+          ctx.strokeStyle = 'rgba(255, 212, 133, 0.42)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, targetR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
         // Outer collar track
-        ctx.strokeStyle = b.invalidReverse ? 'rgba(255, 86, 62, 0.45)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.strokeStyle = hasError ? 'rgba(255, 86, 62, 0.55)' : 'rgba(255, 255, 255, 0.11)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.collarR, 0, Math.PI * 2);
@@ -1613,26 +1802,60 @@
         ctx.fillStyle = bodyGrad;
         ctx.fill();
 
-        ctx.strokeStyle = b.invalidReverse
+        ctx.strokeStyle = hasError
           ? '#ff4d36'
           : b.completed
           ? '#ffd485'
-          : 'rgba(255, 148, 54, 0.52)';
+          : b.isCurrentTarget
+          ? '#ff9436'
+          : 'rgba(255, 148, 54, 0.42)';
         ctx.lineWidth = 2;
         ctx.stroke();
 
         // Center magma core gem
-        ctx.fillStyle = b.completed ? '#ffd485' : b.invalidReverse ? '#ff4d36' : '#ff7a29';
+        ctx.fillStyle = b.completed ? '#ffd485' : hasError ? '#ff4d36' : '#ff7a29';
         ctx.beginPath();
         ctx.arc(b.x, b.y, 7.5, 0, Math.PI * 2);
         ctx.fill();
 
+        // Order step badge on upper-left collar
+        const badgeX = b.x - b.collarR * 0.78;
+        const badgeY = b.y - b.collarR * 0.78;
+        ctx.fillStyle = hasError
+          ? '#b82414'
+          : b.completed
+          ? '#ffd485'
+          : b.isCurrentTarget
+          ? '#ff8a2b'
+          : '#1e1924';
+        ctx.strokeStyle = hasError
+          ? '#ff8d7a'
+          : b.completed || b.isCurrentTarget
+          ? '#ffd485'
+          : 'rgba(255, 255, 255, 0.2)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(badgeX, badgeY, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle =
+          b.completed || b.isCurrentTarget ? '#160c07' : hasError ? '#fff2f0' : '#cfc2b8';
+        ctx.fillText(hasError ? '!' : String(b.orderNumber), badgeX, badgeY + 0.5);
+
         // Wrap count label below bobbin
         const doneWraps = Math.min(b.requiredWraps, Math.floor(b.validWraps + 0.03));
+        ctx.textBaseline = 'alphabetic';
         ctx.font = '600 11px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = b.completed ? '#ffd485' : '#cfc2b8';
-        ctx.fillText(`${doneWraps}/${b.requiredWraps}`, b.x, b.y + b.collarR + 18);
+        ctx.fillStyle = hasError ? '#ff9c8d' : b.completed ? '#ffd485' : '#cfc2b8';
+        ctx.fillText(
+          b.outOfOrder ? 'ORDER!' : `${doneWraps}/${b.requiredWraps}`,
+          b.x,
+          b.y + b.collarR + 18
+        );
 
         ctx.restore();
       }
@@ -1731,10 +1954,13 @@
       ctx.translate(x, y);
       ctx.rotate(angle);
 
-      // Shuttle glow
-      ctx.fillStyle = 'rgba(255, 148, 54, 0.26)';
+      // Shuttle glow (turns crimson under high tension)
+      ctx.fillStyle =
+        this.tension >= 0.78
+          ? 'rgba(255, 58, 36, 0.38)'
+          : 'rgba(255, 148, 54, 0.26)';
       ctx.beginPath();
-      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.arc(0, 0, this.tension >= 0.78 ? 18 : 15, 0, Math.PI * 2);
       ctx.fill();
 
       // Sleek diamond shuttle needle
@@ -1745,8 +1971,8 @@
       ctx.lineTo(-4, -7);
       ctx.closePath();
 
-      ctx.fillStyle = '#ffd485';
-      ctx.strokeStyle = '#ff6a1a';
+      ctx.fillStyle = this.tension >= 0.78 ? '#ffb5a6' : '#ffd485';
+      ctx.strokeStyle = this.tension >= 0.78 ? '#ff3d24' : '#ff6a1a';
       ctx.lineWidth = 1.6;
       ctx.fill();
       ctx.stroke();
@@ -1801,13 +2027,17 @@
         levelsPlayBadge: document.getElementById('levels-play-badge'),
         hudLevelNum: document.getElementById('hud-level-num'),
         hudLevelName: document.getElementById('hud-level-name'),
+        hudThreadPod: document.getElementById('hud-thread-pod'),
         hudThreadValue: document.getElementById('hud-thread-value'),
         hudThreadBar: document.getElementById('hud-thread-bar'),
+        hudSpoolTag: document.getElementById('hud-spool-tag'),
         hudTensionPod: document.getElementById('hud-tension-pod'),
         hudTensionValue: document.getElementById('hud-tension-value'),
         hudTensionBar: document.getElementById('hud-tension-bar'),
+        hudTensionTag: document.getElementById('hud-tension-tag'),
         hudProgressValue: document.getElementById('hud-progress-value'),
         hudProgressBar: document.getElementById('hud-progress-bar'),
+        hudSeamTrack: document.getElementById('hud-seam-track'),
         hudTimer: document.getElementById('hud-timer'),
         hudHintPill: document.getElementById('hud-hint-pill'),
         hudStatusText: document.getElementById('hud-status-text'),
@@ -1892,6 +2122,12 @@
         const parent = this.els.hudThreadBar.parentElement;
         if (parent) parent.setAttribute('aria-valuenow', String(data.threadPct));
       }
+      if (this.els.hudThreadPod) {
+        this.els.hudThreadPod.dataset.spoolLevel = data.spoolLevel || 'ok';
+      }
+      if (this.els.hudSpoolTag) {
+        this.els.hudSpoolTag.textContent = data.spoolLabel || 'Sufficient';
+      }
 
       if (this.els.hudTensionValue) {
         this.els.hudTensionValue.textContent = `${data.tensionPct}%`;
@@ -1906,6 +2142,9 @@
           data.tensionPct >= 78 ? 'critical' : data.tensionPct >= 50 ? 'warn' : 'normal';
         this.els.hudTensionPod.dataset.tensionLevel = level;
       }
+      if (this.els.hudTensionTag) {
+        this.els.hudTensionTag.textContent = data.tensionLabel || 'Calm';
+      }
 
       if (this.els.hudProgressValue) {
         this.els.hudProgressValue.textContent = `${data.progressPct}%`;
@@ -1915,6 +2154,8 @@
         const parent = this.els.hudProgressBar.parentElement;
         if (parent) parent.setAttribute('aria-valuenow', String(data.progressPct));
       }
+
+      this._renderSeamTrack(data.seamState);
 
       if (this.els.hudTimer) {
         this.els.hudTimer.textContent = formatDuration(data.timeRemainingSec);
@@ -1926,6 +2167,35 @@
       if (this.els.hudHintPill) {
         this.els.hudHintPill.dataset.feedback = data.feedbackTone;
       }
+    }
+
+    _renderSeamTrack(seamState) {
+      if (!this.els.hudSeamTrack || !seamState) return;
+      const steps = seamState.steps || [];
+      const errCount = (seamState.incorrectSections || []).length;
+
+      let pipsHtml = '<div class="seam-pips">';
+      for (let i = 0; i < steps.length; i += 1) {
+        const s = steps[i];
+        const mod =
+          s.status === 'completed'
+            ? 'seam-pip--completed'
+            : s.status === 'incorrect'
+            ? 'seam-pip--incorrect'
+            : s.status === 'active'
+            ? 'seam-pip--active'
+            : '';
+        pipsHtml += `<span class="seam-pip ${mod}" title="Seam 0${i + 1}: ${s.label} (${s.wraps}x ${s.dir})">0${i + 1}</span>`;
+      }
+      pipsHtml += '</div>';
+
+      const counterClass = errCount > 0 ? 'seam-counter seam-counter--error' : 'seam-counter';
+      const counterText =
+        errCount > 0
+          ? `${errCount} Err`
+          : `${seamState.completedCount}/${steps.length}`;
+
+      this.els.hudSeamTrack.innerHTML = `${pipsHtml}<span class="${counterClass}">${counterText}</span>`;
     }
 
     showVictory(summary) {
@@ -2065,8 +2335,8 @@
           </div>
           <h3 class="level-card__name">${chamber.name}</h3>
           <div class="level-card__meta">
-            <span>${chamber.threadMax} m spool</span>
-            <span>${formatDuration(chamber.timeLimitSec)}</span>
+            <span>${chamber.patternName}</span>
+            <span>${chamber.threadMax} m</span>
           </div>
         `;
 

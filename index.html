@@ -39,9 +39,9 @@
             </div>
           </div>
 
-          <div class="hud-pod hud-pod--thread">
+          <div id="hud-thread-pod" class="hud-pod hud-pod--thread" data-spool-level="ok">
             <div class="hud-pod__head">
-              <span class="hud-label">Thread</span>
+              <span class="hud-label">Spool</span>
               <span id="hud-thread-value" class="hud-value hud-value--mono">220 m</span>
             </div>
             <div
@@ -54,9 +54,10 @@
             >
               <span id="hud-thread-bar" class="hud-meter__fill hud-meter__fill--thread" style="width: 100%"></span>
             </div>
+            <span id="hud-spool-tag" class="hud-pod__sub">Sufficient</span>
           </div>
 
-          <div id="hud-tension-pod" class="hud-pod hud-pod--tension">
+          <div id="hud-tension-pod" class="hud-pod hud-pod--tension" data-tension-level="normal">
             <div class="hud-pod__head">
               <span class="hud-label">Tension</span>
               <span id="hud-tension-value" class="hud-value hud-value--mono">14%</span>
@@ -71,6 +72,7 @@
             >
               <span id="hud-tension-bar" class="hud-meter__fill hud-meter__fill--tension" style="width: 14%"></span>
             </div>
+            <span id="hud-tension-tag" class="hud-pod__sub">Calm</span>
           </div>
         </div>
 

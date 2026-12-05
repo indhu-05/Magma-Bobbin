@@ -272,9 +272,39 @@ body[data-state="overlay"] .hud-area {
   min-width: 132px;
 }
 
+.hud-pod__sub {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.hud-pod--thread[data-spool-level="low"] {
+  border-color: rgba(255, 148, 54, 0.55);
+}
+
+.hud-pod--thread[data-spool-level="low"] .hud-pod__sub {
+  color: var(--lava-amber);
+}
+
+.hud-pod--thread[data-spool-level="critical"] {
+  border-color: rgba(255, 86, 62, 0.78);
+  box-shadow: 0 0 22px rgba(214, 42, 22, 0.35);
+}
+
+.hud-pod--thread[data-spool-level="critical"] .hud-pod__sub,
+.hud-pod--tension[data-tension-level="critical"] .hud-pod__sub {
+  color: #ff9c8d;
+}
+
 .hud-pod--tension[data-tension-level="warn"] {
   border-color: rgba(255, 148, 54, 0.55);
   box-shadow: 0 0 18px rgba(255, 120, 36, 0.2);
+}
+
+.hud-pod--tension[data-tension-level="warn"] .hud-pod__sub {
+  color: var(--lava-amber);
 }
 
 .hud-pod--tension[data-tension-level="critical"] {
