@@ -46,21 +46,22 @@
       code: '01',
       name: 'Basalt Vault',
       patternName: 'Twin Crest Seam',
-      objective: 'Wind 2 bobbins in Twin Crest order (CW then CCW).',
+      objective: 'Wind 1 full turn around 01 West Spool, then 02 East Spool.',
+      instructions: 'Drag to guide the shuttle: loop once around 01 West Spool (either way), then 02 East Spool.',
       difficulty: 'Calm',
-      threadMax: 230,
-      timeLimitSec: 95,
+      threadMax: 300,
+      timeLimitSec: 120,
       maxTensionPct: 100,
       unlocked: true,
-      fog: { label: 'Light Mist', count: 2, speed: 32, maxOpacity: 0.24, maxOcclusion: 0.35, rx: 165, ry: 112 },
+      fog: { label: 'Trace Mist', count: 1, speed: 24, maxOpacity: 0.14, maxOcclusion: 0.18, rx: 145, ry: 95 },
       origin: { x: 640, y: 585 },
       bobbins: [
-        { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
-        { id: 'b2', label: 'East Spool', x: 860, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'ANY' },
+        { id: 'b2', label: 'East Spool', x: 860, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'ANY' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'West Spool' },
-        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'East Spool' },
+        { bobbinId: 'b1', dir: 'ANY', wraps: 1, label: 'West Spool' },
+        { bobbinId: 'b2', dir: 'ANY', wraps: 1, label: 'East Spool' },
       ],
       pillars: [
         { x: 640, y: 365, r: 34 },
@@ -72,27 +73,30 @@
       code: '02',
       name: 'Magma Loom',
       patternName: 'Serpent Weave',
-      objective: 'Weave a 3-bobbin S-curve cleanly past two basalt pillars.',
+      objective: 'Complete the 4-bobbin Serpent Weave following each CW / CCW arrow.',
+      instructions: 'Match each bobbin direction (CW then CCW) across all 4 spools in order, steering around the pillars.',
       difficulty: 'Steady',
-      threadMax: 270,
-      timeLimitSec: 105,
+      threadMax: 380,
+      timeLimitSec: 135,
       maxTensionPct: 100,
       unlocked: false,
-      fog: { label: 'Drifting Fog', count: 3, speed: 42, maxOpacity: 0.42, maxOcclusion: 0.60, rx: 188, ry: 126 },
-      origin: { x: 210, y: 560 },
+      fog: { label: 'Light Drift', count: 2, speed: 30, maxOpacity: 0.22, maxOcclusion: 0.28, rx: 165, ry: 110 },
+      origin: { x: 190, y: 565 },
       bobbins: [
-        { id: 'b1', label: 'North Post', x: 450, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
-        { id: 'b2', label: 'Mid Post', x: 725, y: 445, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
-        { id: 'b3', label: 'Crown Post', x: 1000, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b1', label: 'West Loom', x: 390, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'Lower Arch', x: 615, y: 485, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b3', label: 'Upper Arch', x: 840, y: 260, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b4', label: 'East Loom', x: 1065, y: 470, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'North Post' },
-        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'Mid Post' },
-        { bobbinId: 'b3', dir: 'CW', wraps: 1, label: 'Crown Post' },
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'West Loom' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'Lower Arch' },
+        { bobbinId: 'b3', dir: 'CW', wraps: 1, label: 'Upper Arch' },
+        { bobbinId: 'b4', dir: 'CCW', wraps: 1, label: 'East Loom' },
       ],
       pillars: [
-        { x: 585, y: 360, r: 30 },
-        { x: 865, y: 355, r: 30 },
+        { x: 505, y: 375, r: 28 },
+        { x: 950, y: 365, r: 28 },
       ],
       vents: [],
     },
@@ -1265,10 +1269,13 @@
       this._completionFlash = 0;
 
       const firstStep = this.seamState.steps[0];
-      const startMsg = firstStep
-        ? `Seam 01: Wind ${firstStep.wraps}x ${firstStep.dir} around ${firstStep.label}`
+      const dirText = firstStep && firstStep.dir !== 'ANY' ? ` ${firstStep.dir}` : '';
+      const startMsg = chamber.instructions
+        ? chamber.instructions
+        : firstStep
+        ? `Seam 01: Wind ${firstStep.wraps}x${dirText} around ${firstStep.label}`
         : 'Drag to guide the shuttle and wrap each basalt bobbin';
-      this._setFeedback(startMsg, 'neutral', 0);
+      this._setFeedback(startMsg, 'neutral', 5.0);
       this._emitTelemetry();
     }
 
@@ -1304,7 +1311,13 @@
         this.feedback.ttl -= dt;
         if (this.feedback.ttl <= 0) {
           this.feedback.tone = 'neutral';
-          this.feedback.text = 'Wind thread cleanly around all basalt bobbins';
+          const activeStep = this.seamState.steps[this.seamState.activeStepIndex];
+          if (activeStep) {
+            const dirLabel = activeStep.dir === 'ANY' ? 'either way' : activeStep.dir;
+            this.feedback.text = `Seam 0${activeStep.index + 1}: Wrap ${activeStep.wraps}x (${dirLabel}) around ${activeStep.label}`;
+          } else {
+            this.feedback.text = this.chamber.instructions || 'Wind thread cleanly around all basalt bobbins';
+          }
         }
       }
 
@@ -1782,10 +1795,11 @@
               if (b) this._spawnSparks(b.x, b.y, 18, '#ffd485');
               const nextStep = steps[stepIdx + 1];
               if (nextStep) {
+                const nextDir = nextStep.dir === 'ANY' ? 'either way' : nextStep.dir;
                 this._setFeedback(
-                  `Seam 0${stepIdx + 1} locked! Next: ${nextStep.label} (${nextStep.wraps}x ${nextStep.dir})`,
+                  `Seam 0${stepIdx + 1} locked! Next: ${nextStep.label} (${nextStep.wraps}x ${nextDir})`,
                   'valid',
-                  2.8
+                  3.0
                 );
               } else {
                 this._setFeedback(`Final seam locked!`, 'valid', 2.0);
@@ -3028,7 +3042,8 @@
             : s.status === 'active'
             ? 'seam-pip--active'
             : '';
-        pipsHtml += `<span class="seam-pip ${mod}" title="Seam 0${i + 1}: ${s.label} (${s.wraps}x ${s.dir})">0${i + 1}</span>`;
+        const dirTitle = s.dir === 'ANY' ? 'either way' : s.dir;
+        pipsHtml += `<span class="seam-pip ${mod}" title="Seam 0${i + 1}: ${s.label} (${s.wraps}x ${dirTitle})">0${i + 1}</span>`;
       }
       pipsHtml += '</div>';
 
