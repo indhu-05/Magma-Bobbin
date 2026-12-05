@@ -170,6 +170,8 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
+  cursor: crosshair;
 }
 
 .stage-vignette {
@@ -236,7 +238,7 @@ body[data-state="overlay"] .hud-area {
 
 .hud-pod,
 .hud-hint-pill,
-.hud-preview-controls {
+.hud-meta-pill {
   pointer-events: auto;
   border-radius: var(--radius-md);
   background:
@@ -265,12 +267,23 @@ body[data-state="overlay"] .hud-area {
     inset 0 1px 0 var(--basalt-highlight);
 }
 
-.hud-pod--thread {
-  min-width: 146px;
+.hud-pod--thread,
+.hud-pod--tension {
+  min-width: 132px;
+}
+
+.hud-pod--tension[data-tension-level="warn"] {
+  border-color: rgba(255, 148, 54, 0.55);
+  box-shadow: 0 0 18px rgba(255, 120, 36, 0.2);
+}
+
+.hud-pod--tension[data-tension-level="critical"] {
+  border-color: rgba(255, 86, 62, 0.78);
+  box-shadow: 0 0 22px rgba(214, 42, 22, 0.35);
 }
 
 .hud-pod--progress {
-  min-width: clamp(160px, 22vw, 240px);
+  min-width: clamp(150px, 20vw, 225px);
   border-color: rgba(255, 148, 54, 0.24);
 }
 
@@ -353,6 +366,16 @@ body[data-state="overlay"] .hud-area {
   box-shadow: 0 0 12px rgba(255, 180, 92, 0.45);
 }
 
+.hud-meter__fill--tension {
+  background: linear-gradient(90deg, #56c288, #f2b750, #ff571a);
+  box-shadow: 0 0 10px rgba(255, 140, 56, 0.35);
+}
+
+.hud-pod--tension[data-tension-level="critical"] .hud-meter__fill--tension {
+  background: linear-gradient(90deg, #ff7a29, #ff2e1a);
+  box-shadow: 0 0 14px rgba(255, 46, 26, 0.65);
+}
+
 /* Pause Button */
 .hud-pause-btn {
   pointer-events: auto;
@@ -413,12 +436,27 @@ body[data-state="overlay"] .hud-area {
 
 /* Bottom HUD Strip */
 .hud-hint-pill,
-.hud-preview-controls {
+.hud-meta-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
   font-size: 0.76rem;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.hud-hint-pill[data-feedback="valid"] {
+  border-color: rgba(255, 212, 133, 0.55);
+  box-shadow: 0 0 16px rgba(255, 180, 76, 0.2);
+}
+
+.hud-hint-pill[data-feedback="warn"] {
+  border-color: rgba(255, 148, 54, 0.58);
+}
+
+.hud-hint-pill[data-feedback="danger"] {
+  border-color: rgba(235, 72, 48, 0.72);
+  box-shadow: 0 0 18px rgba(214, 42, 22, 0.25);
 }
 
 .hud-dot {
@@ -430,56 +468,30 @@ body[data-state="overlay"] .hud-area {
   animation: lavaPulse 2.8s ease-in-out infinite;
 }
 
+.hud-hint-pill[data-feedback="valid"] .hud-dot {
+  background: var(--lava-gold);
+  box-shadow: 0 0 10px var(--lava-gold);
+}
+
+.hud-hint-pill[data-feedback="danger"] .hud-dot {
+  background: #ff5b45;
+  box-shadow: 0 0 10px #ff3b24;
+}
+
 .hud-hint-pill__text {
   color: var(--text-secondary);
 }
 
-.hud-preview-controls__label {
-  font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.hud-meta-pill__text {
   color: var(--text-muted);
-}
-
-.hud-chip-btn {
-  appearance: none;
-  cursor: pointer;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 148, 54, 0.34);
-  background: rgba(255, 148, 54, 0.12);
-  color: var(--lava-gold);
-  font-family: var(--font-sans);
   font-size: 0.72rem;
-  font-weight: 600;
-  transition: background var(--t-fast), border-color var(--t-fast);
-}
-
-.hud-chip-btn:hover,
-.hud-chip-btn:focus-visible {
-  outline: none;
-  border-color: var(--lava-gold);
-  background: rgba(255, 148, 54, 0.24);
-}
-
-.hud-chip-btn--danger {
-  border-color: rgba(214, 58, 36, 0.42);
-  background: rgba(199, 43, 22, 0.14);
-  color: #ffb1a3;
-}
-
-.hud-chip-btn--danger:hover,
-.hud-chip-btn--danger:focus-visible {
-  border-color: #ff7761;
-  background: rgba(199, 43, 22, 0.28);
 }
 
 .hud-res-tag {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--text-muted);
-  padding-left: 4px;
+  padding-left: 8px;
   border-left: 1px solid var(--basalt-border-soft);
 }
 
@@ -1139,13 +1151,19 @@ body.reduced-motion *::after {
     justify-content: center;
   }
 
-  .hud-hint-pill,
-  .hud-res-tag {
+  .hud-hint-pill {
+    font-size: 0.7rem;
+    padding: 5px 10px;
+  }
+
+  .hud-res-tag,
+  .hud-meta-pill {
     display: none;
   }
 
-  .hud-pod--thread {
-    min-width: 120px;
+  .hud-pod--thread,
+  .hud-pod--tension {
+    min-width: 106px;
   }
 
   .hud-pod--timer {

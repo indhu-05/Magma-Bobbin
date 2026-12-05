@@ -29,7 +29,7 @@
          ========================================================= -->
     <header id="hud-area" class="hud-area" aria-label="Game HUD" aria-hidden="true">
       <div class="hud-bar hud-bar--top">
-        <!-- Level & Thread Remaining -->
+        <!-- Level, Thread Remaining & Tension -->
         <div class="hud-cluster hud-cluster--left">
           <div class="hud-pod hud-pod--level">
             <span class="hud-label">Level</span>
@@ -42,7 +42,7 @@
           <div class="hud-pod hud-pod--thread">
             <div class="hud-pod__head">
               <span class="hud-label">Thread</span>
-              <span id="hud-thread-value" class="hud-value hud-value--mono">180 m</span>
+              <span id="hud-thread-value" class="hud-value hud-value--mono">220 m</span>
             </div>
             <div
               class="hud-meter"
@@ -50,9 +50,26 @@
               aria-label="Thread Remaining"
               aria-valuemin="0"
               aria-valuemax="100"
-              aria-valuenow="78"
+              aria-valuenow="100"
             >
-              <span id="hud-thread-bar" class="hud-meter__fill hud-meter__fill--thread" style="width: 78%"></span>
+              <span id="hud-thread-bar" class="hud-meter__fill hud-meter__fill--thread" style="width: 100%"></span>
+            </div>
+          </div>
+
+          <div id="hud-tension-pod" class="hud-pod hud-pod--tension">
+            <div class="hud-pod__head">
+              <span class="hud-label">Tension</span>
+              <span id="hud-tension-value" class="hud-value hud-value--mono">14%</span>
+            </div>
+            <div
+              class="hud-meter"
+              role="progressbar"
+              aria-label="Thread Tension"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="14"
+            >
+              <span id="hud-tension-bar" class="hud-meter__fill hud-meter__fill--tension" style="width: 14%"></span>
             </div>
           </div>
         </div>
@@ -98,15 +115,13 @@
       </div>
 
       <div class="hud-bar hud-bar--bottom">
-        <div class="hud-hint-pill">
+        <div id="hud-hint-pill" class="hud-hint-pill" data-feedback="neutral">
           <span class="hud-dot" aria-hidden="true"></span>
-          <span id="hud-status-text" class="hud-hint-pill__text">Chamber UI Ready &middot; Press Esc to Pause</span>
+          <span id="hud-status-text" class="hud-hint-pill__text">Drag anywhere on the chamber to wind thread around bobbins</span>
         </div>
 
-        <div class="hud-preview-controls" role="group" aria-label="Overlay UI Preview">
-          <span class="hud-preview-controls__label">Overlays</span>
-          <button type="button" class="hud-chip-btn" data-action="preview-victory">Victory</button>
-          <button type="button" class="hud-chip-btn hud-chip-btn--danger" data-action="preview-failure">Failure</button>
+        <div class="hud-meta-pill">
+          <span id="hud-controls-hint" class="hud-meta-pill__text">Mouse / Touch &middot; Esc Pause</span>
           <span id="hud-resolution" class="hud-res-tag">1280 &times; 720</span>
         </div>
       </div>

@@ -1,6 +1,18 @@
 (() => {
   'use strict';
 
+  const LOGICAL_WIDTH = 1280;
+  const LOGICAL_HEIGHT = 720;
+  const PIXELS_PER_METER = 10;
+  const PLAY_BOUNDS = Object.freeze({
+    minX: 46,
+    maxX: 1234,
+    minY: 108,
+    maxY: 644,
+  });
+
+  const PEG_STEP = Math.PI / 10; // 18 deg per wrap peg
+
   /**
    * Volcanic palette & visual constants shared by canvas modules.
    */
@@ -11,8 +23,11 @@
     pillarFar: '#110f15',
     pillarNear: '#19141d',
     pillarEdge: 'rgba(255, 134, 62, 0.14)',
-    loomGrid: 'rgba(255, 168, 102, 0.045)',
+    loomGrid: 'rgba(255, 168, 102, 0.04)',
     emberColors: ['#ffd485', '#ff9436', '#ff571a'],
+    threadCalm: '#ffd485',
+    threadWarn: '#ff8a2b',
+    threadDanger: '#ff3d24',
   });
 
   const EMBER_COUNTS = Object.freeze({
@@ -22,92 +37,188 @@
   });
 
   /**
-   * Chamber definitions driving Level Selection, HUD, and Victory/Failure overlays.
+   * Chamber definitions driving Level Selection, Core Gameplay, and Overlays.
    */
-  const CHAMBERS = Object.freeze([
+  const CHAMBERS = [
     {
       id: 1,
       code: '01',
       name: 'Basalt Vault',
       difficulty: 'Calm',
       threadMax: 220,
-      threadSample: 180,
-      timeLimitSec: 120,
-      timeSampleSec: 105,
-      progressSample: 64,
+      timeLimitSec: 90,
       unlocked: true,
+      origin: { x: 640, y: 585 },
+      bobbins: [
+        { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'ANY' },
+        { id: 'b2', label: 'East Spool', x: 860, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'ANY' },
+      ],
+      pillars: [
+        { x: 640, y: 365, r: 34 },
+      ],
+      vents: [],
     },
     {
       id: 2,
       code: '02',
       name: 'Magma Loom',
       difficulty: 'Steady',
-      threadMax: 200,
-      threadSample: 152,
-      timeLimitSec: 110,
-      timeSampleSec: 88,
-      progressSample: 48,
+      threadMax: 260,
+      timeLimitSec: 105,
       unlocked: true,
+      origin: { x: 210, y: 560 },
+      bobbins: [
+        { id: 'b1', label: 'North Post', x: 450, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'Mid Post', x: 725, y: 445, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b3', label: 'Crown Post', x: 1000, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+      ],
+      pillars: [
+        { x: 585, y: 360, r: 30 },
+        { x: 865, y: 355, r: 30 },
+      ],
+      vents: [],
     },
     {
       id: 3,
       code: '03',
       name: 'Obsidian Spire',
       difficulty: 'Focused',
-      threadMax: 180,
-      threadSample: 130,
-      timeLimitSec: 95,
-      timeSampleSec: 74,
-      progressSample: 55,
+      threadMax: 290,
+      timeLimitSec: 110,
       unlocked: true,
+      origin: { x: 640, y: 595 },
+      bobbins: [
+        { id: 'b1', label: 'Left Spire', x: 380, y: 305, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b2', label: 'Apex Spire', x: 640, y: 225, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'Right Spire', x: 900, y: 305, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+      ],
+      pillars: [
+        { x: 495, y: 440, r: 32 },
+        { x: 785, y: 440, r: 32 },
+      ],
+      vents: [
+        { x: 640, y: 445, r: 28 },
+      ],
     },
     {
       id: 4,
       code: '04',
       name: 'Ember Conduit',
       difficulty: 'Intense',
-      threadMax: 165,
-      threadSample: 118,
-      timeLimitSec: 90,
-      timeSampleSec: 69,
-      progressSample: 40,
+      threadMax: 340,
+      timeLimitSec: 125,
       unlocked: true,
+      origin: { x: 180, y: 375 },
+      bobbins: [
+        { id: 'b1', label: 'Upper Gate', x: 430, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'Lower Gate', x: 430, y: 515, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b3', label: 'High Core', x: 850, y: 225, coreR: 27, collarR: 47, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'Low Core', x: 850, y: 515, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+      ],
+      pillars: [
+        { x: 640, y: 370, r: 36 },
+        { x: 1055, y: 370, r: 30 },
+      ],
+      vents: [
+        { x: 640, y: 205, r: 24 },
+        { x: 640, y: 535, r: 24 },
+      ],
     },
     {
       id: 5,
       code: '05',
       name: 'Caldera Crucible',
-      difficulty: 'Locked',
-      threadMax: 150,
-      threadSample: 150,
-      timeLimitSec: 80,
-      timeSampleSec: 80,
-      progressSample: 0,
+      difficulty: 'Sealed',
+      threadMax: 360,
+      timeLimitSec: 125,
       unlocked: false,
+      origin: { x: 640, y: 180 },
+      bobbins: [
+        { id: 'b1', label: 'West Anvil', x: 350, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b2', label: 'East Anvil', x: 930, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b3', label: 'Heart Loom', x: 640, y: 540, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
+      ],
+      pillars: [
+        { x: 495, y: 315, r: 30 },
+        { x: 785, y: 315, r: 30 },
+      ],
+      vents: [
+        { x: 490, y: 470, r: 26 },
+        { x: 790, y: 470, r: 26 },
+      ],
     },
     {
       id: 6,
       code: '06',
       name: 'Core Nexus',
-      difficulty: 'Locked',
-      threadMax: 140,
-      threadSample: 140,
-      timeLimitSec: 75,
-      timeSampleSec: 75,
-      progressSample: 0,
+      difficulty: 'Sealed',
+      threadMax: 420,
+      timeLimitSec: 135,
       unlocked: false,
+      origin: { x: 640, y: 375 },
+      bobbins: [
+        { id: 'b1', label: 'NW Node', x: 320, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b2', label: 'NE Node', x: 960, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'SE Node', x: 960, y: 525, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'SW Node', x: 320, y: 525, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+      ],
+      pillars: [
+        { x: 480, y: 375, r: 30 },
+        { x: 800, y: 375, r: 30 },
+      ],
+      vents: [
+        { x: 640, y: 220, r: 26 },
+        { x: 640, y: 530, r: 26 },
+      ],
     },
-  ]);
+  ];
 
   function formatDuration(totalSeconds) {
-    const safe = Math.max(0, Math.floor(totalSeconds));
+    const safe = Math.max(0, Math.ceil(totalSeconds));
     const mins = String(Math.floor(safe / 60)).padStart(2, '0');
     const secs = String(safe % 60).padStart(2, '0');
     return `${mins}:${secs}`;
   }
 
   /**
-   * Manages responsive Canvas sizing, HiDPI scaling, and viewport callbacks.
+   * 2D geometry helpers for continuous collision & thread wrapping.
+   */
+  const MathUtil = {
+    clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    },
+
+    angleDiff(fromAngle, toAngle) {
+      let diff = toAngle - fromAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return diff;
+    },
+
+    segmentCircleClosest(ax, ay, bx, by, cx, cy, r) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-6) return null;
+
+      const t = MathUtil.clamp(((cx - ax) * dx + (cy - ay) * dy) / lenSq, 0, 1);
+      const px = ax + dx * t;
+      const py = ay + dy * t;
+      const distSq = (cx - px) * (cx - px) + (cy - py) * (cy - py);
+
+      if (distSq <= r * r) {
+        return { t, px, py, dist: Math.sqrt(distSq) };
+      }
+      return null;
+    },
+
+    segmentIntersectsCircle(ax, ay, bx, by, cx, cy, r) {
+      return MathUtil.segmentCircleClosest(ax, ay, bx, by, cx, cy, r) !== null;
+    },
+  };
+
+  /**
+   * Manages responsive Canvas sizing, HiDPI scaling, and logical 1280x720 projection.
    */
   class CanvasStage {
     /**
@@ -121,9 +232,12 @@
       this.ctx = canvas.getContext('2d');
       this.onResize = onResize;
 
-      this.width = 1280;
-      this.height = 720;
+      this.width = LOGICAL_WIDTH;
+      this.height = LOGICAL_HEIGHT;
       this.dpr = 1;
+      this.scale = 1;
+      this.offsetX = 0;
+      this.offsetY = 0;
 
       this._resizeObserver = null;
       this._boundResize = () => this.resize();
@@ -153,6 +267,10 @@
       this.height = cssHeight;
       this.dpr = dpr;
 
+      this.scale = Math.min(cssWidth / LOGICAL_WIDTH, cssHeight / LOGICAL_HEIGHT);
+      this.offsetX = (cssWidth - LOGICAL_WIDTH * this.scale) * 0.5;
+      this.offsetY = (cssHeight - LOGICAL_HEIGHT * this.scale) * 0.5;
+
       this.canvas.width = Math.round(cssWidth * dpr);
       this.canvas.height = Math.round(cssHeight * dpr);
 
@@ -161,6 +279,16 @@
       if (typeof this.onResize === 'function') {
         this.onResize(this.width, this.height);
       }
+    }
+
+    clientToLogical(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      const lx = (clientX - rect.left - this.offsetX) / this.scale;
+      const ly = (clientY - rect.top - this.offsetY) / this.scale;
+      return {
+        x: MathUtil.clamp(lx, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX),
+        y: MathUtil.clamp(ly, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY),
+      };
     }
 
     destroy() {
@@ -173,18 +301,14 @@
   }
 
   /**
-   * Renders the non-interactive volcanic underground atmosphere on the Canvas.
+   * Renders the subterranean volcanic atmosphere behind the playable chamber.
    */
   class AmbientBackdrop {
-    /**
-     * @param {{ emberDensity: string, lavaGlow: boolean, forgeAudio: boolean, reducedMotion: boolean }} settings
-     */
     constructor(settings) {
       this.settings = settings;
-      this.width = 1280;
-      this.height = 720;
+      this.width = LOGICAL_WIDTH;
+      this.height = LOGICAL_HEIGHT;
       this.time = 0;
-
       this.embers = [];
       this.basaltColumns = [];
       this.fissures = [];
@@ -216,7 +340,6 @@
         const ember = this.embers[i];
         ember.y -= ember.speedY * step;
         ember.x += Math.sin(this.time * ember.swayFreq + ember.phase) * ember.swayAmp * step;
-
         if (ember.y < -0.06) {
           this._resetEmber(ember, false);
         }
@@ -231,32 +354,29 @@
       this._drawBasaltColumns(ctx, w, h);
       this._drawLoomLattice(ctx, w, h);
       this._drawMagmaFissures(ctx, w, h);
-      this._drawForgeDais(ctx, w, h);
       this._drawEmbers(ctx, w, h);
     }
 
     _rebuildGeometry() {
       this.basaltColumns = [
-        { x: 0.04, width: 0.07, height: 0.68, layer: 'far' },
-        { x: 0.14, width: 0.055, height: 0.54, layer: 'near' },
-        { x: 0.24, width: 0.045, height: 0.42, layer: 'far' },
-        { x: 0.72, width: 0.05, height: 0.46, layer: 'far' },
-        { x: 0.81, width: 0.065, height: 0.58, layer: 'near' },
-        { x: 0.90, width: 0.075, height: 0.72, layer: 'far' },
+        { x: 0.02, width: 0.065, height: 0.68, layer: 'far' },
+        { x: 0.11, width: 0.05, height: 0.52, layer: 'near' },
+        { x: 0.84, width: 0.055, height: 0.56, layer: 'near' },
+        { x: 0.915, width: 0.07, height: 0.72, layer: 'far' },
       ];
 
       this.fissures = [
         [
-          { x: 0.05, y: 0.93 },
-          { x: 0.19, y: 0.88 },
-          { x: 0.31, y: 0.91 },
-          { x: 0.43, y: 0.87 },
+          { x: 0.05, y: 0.94 },
+          { x: 0.19, y: 0.89 },
+          { x: 0.31, y: 0.92 },
+          { x: 0.43, y: 0.88 },
         ],
         [
-          { x: 0.57, y: 0.88 },
-          { x: 0.69, y: 0.91 },
-          { x: 0.81, y: 0.87 },
-          { x: 0.95, y: 0.92 },
+          { x: 0.57, y: 0.89 },
+          { x: 0.69, y: 0.92 },
+          { x: 0.81, y: 0.88 },
+          { x: 0.95, y: 0.93 },
         ],
       ];
     }
@@ -276,14 +396,13 @@
     _resetEmber(ember, scatterY) {
       ember.x = Math.random();
       ember.y = scatterY ? Math.random() : 1.03 + Math.random() * 0.08;
-      ember.radius = 1.1 + Math.random() * 2.2;
-      ember.speedY = 0.035 + Math.random() * 0.065;
+      ember.radius = 1.0 + Math.random() * 2.0;
+      ember.speedY = 0.03 + Math.random() * 0.055;
       ember.swayFreq = 0.8 + Math.random() * 1.4;
-      ember.swayAmp = 0.008 + Math.random() * 0.016;
+      ember.swayAmp = 0.008 + Math.random() * 0.014;
       ember.phase = Math.random() * Math.PI * 2;
-      ember.alpha = 0.35 + Math.random() * 0.55;
-      ember.color =
-        THEME.emberColors[Math.floor(Math.random() * THEME.emberColors.length)];
+      ember.alpha = 0.28 + Math.random() * 0.48;
+      ember.color = THEME.emberColors[Math.floor(Math.random() * THEME.emberColors.length)];
     }
 
     _drawCavernBackground(ctx, w, h) {
@@ -296,16 +415,9 @@
 
       if (this.settings.lavaGlow) {
         const pulse = 0.85 + Math.sin(this.time * 1.1) * 0.15;
-        const glow = ctx.createRadialGradient(
-          w * 0.5,
-          h * 1.02,
-          w * 0.04,
-          w * 0.5,
-          h * 0.96,
-          w * 0.55
-        );
-        glow.addColorStop(0, `rgba(255, 112, 36, ${0.24 * pulse})`);
-        glow.addColorStop(0.45, `rgba(176, 42, 14, ${0.12 * pulse})`);
+        const glow = ctx.createRadialGradient(w * 0.5, h * 1.02, w * 0.04, w * 0.5, h * 0.96, w * 0.55);
+        glow.addColorStop(0, `rgba(255, 112, 36, ${0.22 * pulse})`);
+        glow.addColorStop(0.45, `rgba(176, 42, 14, ${0.11 * pulse})`);
         glow.addColorStop(1, 'rgba(17, 15, 20, 0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, w, h);
@@ -345,15 +457,14 @@
       ctx.save();
       ctx.strokeStyle = THEME.loomGrid;
       ctx.lineWidth = 1;
+      const spacing = Math.max(46, Math.round(w / 22));
 
-      const spacing = Math.max(44, Math.round(w / 22));
       for (let x = spacing; x < w; x += spacing) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, h);
         ctx.stroke();
       }
-
       for (let y = spacing; y < h; y += spacing) {
         ctx.beginPath();
         ctx.moveTo(0, y);
@@ -365,9 +476,7 @@
 
     _drawMagmaFissures(ctx, w, h) {
       ctx.save();
-      const pulse = this.settings.lavaGlow
-        ? 0.72 + Math.sin(this.time * 1.6) * 0.28
-        : 0.35;
+      const pulse = this.settings.lavaGlow ? 0.72 + Math.sin(this.time * 1.6) * 0.28 : 0.32;
 
       for (let i = 0; i < this.fissures.length; i += 1) {
         const points = this.fissures[i];
@@ -377,36 +486,16 @@
           ctx.lineTo(points[j].x * w, points[j].y * h);
         }
 
-        ctx.strokeStyle = `rgba(255, 87, 26, ${0.42 * pulse})`;
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = `rgba(255, 87, 26, ${0.38 * pulse})`;
+        ctx.lineWidth = 5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.stroke();
 
-        ctx.strokeStyle = `rgba(255, 212, 133, ${0.85 * pulse})`;
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = `rgba(255, 212, 133, ${0.78 * pulse})`;
+        ctx.lineWidth = 1.4;
         ctx.stroke();
       }
-      ctx.restore();
-    }
-
-    _drawForgeDais(ctx, w, h) {
-      const cx = w * 0.5;
-      const cy = h * 0.53;
-      const ringRadius = Math.min(w, h) * 0.16;
-
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 148, 54, 0.16)';
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-      ctx.setLineDash([5, 7]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, ringRadius * 1.32, 0, Math.PI * 2);
-      ctx.stroke();
       ctx.restore();
     }
 
@@ -414,16 +503,1064 @@
       ctx.save();
       for (let i = 0; i < this.embers.length; i += 1) {
         const ember = this.embers[i];
-        const px = ember.x * w;
-        const py = ember.y * h;
-
         ctx.globalAlpha = ember.alpha;
         ctx.fillStyle = ember.color;
         ctx.beginPath();
-        ctx.arc(px, py, ember.radius, 0, Math.PI * 2);
+        ctx.arc(ember.x * w, ember.y * h, ember.radius, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
+    }
+  }
+
+  /**
+   * Core thread-winding gameplay simulation and Canvas renderer.
+   */
+  class ThreadEngine {
+    /**
+     * @param {CanvasStage} stage
+     * @param {{
+     *   onTelemetry: (data: object) => void,
+     *   onVictory: (summary: object) => void,
+     *   onFailure: (summary: object) => void
+     * }} callbacks
+     */
+    constructor(stage, callbacks) {
+      this.stage = stage;
+      this.callbacks = callbacks;
+
+      this.active = false;
+      this.paused = true;
+      this.chamber = CHAMBERS[0];
+      this.time = 0;
+
+      this.origin = { x: 640, y: 585 };
+      this.tip = { x: 640, y: 540, vx: 0, vy: 0, angle: -Math.PI * 0.5 };
+      this.shuttleR = 8;
+
+      this.pointer = { active: false, id: null, x: 640, y: 540 };
+      this.anchors = [];
+      this.bobbins = [];
+      this.pillars = [];
+      this.vents = [];
+      this.sparks = [];
+
+      this.threadMaxPx = 2200;
+      this.threadUsedPx = 0;
+      this.tension = 0.12; // 0..1
+      this.timeRemaining = 90;
+      this.elapsedSec = 0;
+      this.progress = 0; // 0..1
+
+      this.feedback = {
+        text: 'Drag anywhere on the chamber to wind thread around bobbins',
+        tone: 'neutral', // 'neutral' | 'valid' | 'warn' | 'danger'
+        ttl: 0,
+      };
+
+      this._lastCompletedCount = 0;
+      this._snagActive = false;
+      this._ventHazardActive = false;
+      this._wrongDirectionActive = false;
+      this._completionFlash = 0;
+
+      this._boundPointerDown = (e) => this._onPointerDown(e);
+      this._boundPointerMove = (e) => this._onPointerMove(e);
+      this._boundPointerUp = (e) => this._onPointerUp(e);
+    }
+
+    init() {
+      const canvas = this.stage.canvas;
+      canvas.addEventListener('pointerdown', this._boundPointerDown);
+      window.addEventListener('pointermove', this._boundPointerMove);
+      window.addEventListener('pointerup', this._boundPointerUp);
+      window.addEventListener('pointercancel', this._boundPointerUp);
+    }
+
+    loadChamber(chamber) {
+      this.chamber = chamber;
+      this.active = true;
+      this.paused = false;
+      this.time = 0;
+
+      this.origin = { x: chamber.origin.x, y: chamber.origin.y };
+      const startY = MathUtil.clamp(this.origin.y - 44, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY);
+      this.tip = { x: this.origin.x, y: startY, vx: 0, vy: 0, angle: -Math.PI * 0.5 };
+
+      this.pointer = { active: false, id: null, x: this.tip.x, y: this.tip.y };
+      this.anchors = [{ x: this.origin.x, y: this.origin.y, bobbinId: null, angle: 0, side: 0 }];
+
+      this.bobbins = chamber.bobbins.map((b) => ({
+        ...b,
+        wrapR: b.coreR + 1.5,
+        hitR: b.coreR + 0.6,
+        wrappedRadians: 0,
+        visualRadians: 0,
+        validWraps: 0,
+        completed: false,
+        invalidReverse: false,
+        glowPulse: 0,
+      }));
+
+      this.pillars = chamber.pillars.map((p) => ({ ...p }));
+      this.vents = chamber.vents.map((v) => ({ ...v }));
+      this.sparks = [];
+
+      this.threadMaxPx = chamber.threadMax * PIXELS_PER_METER;
+      this.threadUsedPx = Math.hypot(this.tip.x - this.origin.x, this.tip.y - this.origin.y);
+      this.tension = 0.12;
+      this.timeRemaining = chamber.timeLimitSec;
+      this.elapsedSec = 0;
+      this.progress = 0;
+      this._lastCompletedCount = 0;
+      this._completionFlash = 0;
+
+      this._setFeedback('Drag to guide the shuttle and wrap each basalt bobbin', 'neutral', 0);
+      this._emitTelemetry();
+    }
+
+    setPaused(isPaused) {
+      this.paused = isPaused;
+      if (isPaused) {
+        this.pointer.active = false;
+        this.pointer.id = null;
+      }
+    }
+
+    stop() {
+      this.active = false;
+      this.paused = true;
+      this.pointer.active = false;
+      this.pointer.id = null;
+    }
+
+    update(dt) {
+      this.time += dt;
+      this._updateSparks(dt);
+
+      if (!this.active || this.paused) return;
+
+      this.elapsedSec += dt;
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+      if (this._completionFlash > 0) {
+        this._completionFlash = Math.max(0, this._completionFlash - dt * 2.2);
+      }
+
+      if (this.feedback.ttl > 0) {
+        this.feedback.ttl -= dt;
+        if (this.feedback.ttl <= 0) {
+          this.feedback.tone = 'neutral';
+          this.feedback.text = 'Wind thread cleanly around all basalt bobbins';
+        }
+      }
+
+      this._snagActive = false;
+      this._ventHazardActive = false;
+
+      if (this.pointer.active) {
+        this._moveShuttle(dt);
+      } else {
+        this.tip.vx *= 0.75;
+        this.tip.vy *= 0.75;
+      }
+
+      this._recomputeLengthAndWraps();
+      this._checkVentHazards();
+      this._updateTension(dt);
+      this._updateBobbinVisuals(dt);
+      this._evaluateFeedback();
+      this._emitTelemetry();
+
+      this._checkOutcome();
+    }
+
+    render(ctx) {
+      ctx.save();
+      ctx.translate(this.stage.offsetX, this.stage.offsetY);
+      ctx.scale(this.stage.scale, this.stage.scale);
+
+      this._drawChamberBounds(ctx);
+      this._drawMagmaVents(ctx);
+      this._drawBasaltPillars(ctx);
+      this._drawOriginSpool(ctx);
+      this._drawBobbins(ctx);
+      this._drawThread(ctx);
+      this._drawShuttle(ctx);
+      this._drawSparks(ctx);
+
+      ctx.restore();
+    }
+
+    _onPointerDown(event) {
+      if (!this.active || this.paused) return;
+      if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
+
+      const pos = this.stage.clientToLogical(event.clientX, event.clientY);
+      this.pointer.active = true;
+      this.pointer.id = event.pointerId;
+      this.pointer.x = pos.x;
+      this.pointer.y = pos.y;
+
+      try {
+        this.stage.canvas.setPointerCapture(event.pointerId);
+      } catch (_) {
+        // Ignore if pointer capture is unsupported
+      }
+    }
+
+    _onPointerMove(event) {
+      if (!this.active || this.paused || !this.pointer.active) return;
+      if (this.pointer.id !== null && event.pointerId !== this.pointer.id) return;
+
+      const pos = this.stage.clientToLogical(event.clientX, event.clientY);
+      this.pointer.x = pos.x;
+      this.pointer.y = pos.y;
+    }
+
+    _onPointerUp(event) {
+      if (this.pointer.id !== null && event.pointerId !== this.pointer.id) return;
+      this.pointer.active = false;
+      this.pointer.id = null;
+    }
+
+    _moveShuttle(dt) {
+      const dx = this.pointer.x - this.tip.x;
+      const dy = this.pointer.y - this.tip.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.35) return;
+
+      const maxStepDist = 760 * dt;
+      const easedDist = Math.min(dist, maxStepDist, dist * Math.min(1, 16 * dt));
+      const moveX = (dx / dist) * easedDist;
+      const moveY = (dy / dist) * easedDist;
+
+      this.tip.vx = moveX / Math.max(dt, 1e-4);
+      this.tip.vy = moveY / Math.max(dt, 1e-4);
+      this.tip.angle = Math.atan2(dy, dx);
+
+      const subSteps = Math.max(1, Math.ceil(easedDist / 4));
+      const stepX = moveX / subSteps;
+      const stepY = moveY / subSteps;
+
+      for (let s = 0; s < subSteps; s += 1) {
+        let nx = MathUtil.clamp(this.tip.x + stepX, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX);
+        let ny = MathUtil.clamp(this.tip.y + stepY, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY);
+
+        const resolved = this._resolveSolidCollisions(nx, ny);
+        nx = resolved.x;
+        ny = resolved.y;
+
+        // Check if live segment crosses any basalt pillar
+        const last = this.anchors[this.anchors.length - 1];
+        const snagPillar = this._findBlockingPillar(last.x, last.y, nx, ny);
+        if (snagPillar) {
+          this._snagActive = true;
+          // Try sliding perpendicular to snag normal if possible
+          const slid = this._trySlideAroundPillar(last, this.tip.x, this.tip.y, stepX, stepY, snagPillar);
+          if (slid) {
+            this.tip.x = slid.x;
+            this.tip.y = slid.y;
+          } else {
+            if (Math.random() < 0.45) {
+              this._spawnSparks(nx, ny, 2, '#ff9436');
+            }
+            break;
+          }
+        } else {
+          this.tip.x = nx;
+          this.tip.y = ny;
+        }
+
+        this._unwrapThread();
+        this._wrapThread();
+      }
+    }
+
+    _resolveSolidCollisions(x, y) {
+      let rx = x;
+      let ry = y;
+
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        const minD = b.coreR + this.shuttleR;
+        const dx = rx - b.x;
+        const dy = ry - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d < minD) {
+          const nx = d > 1e-4 ? dx / d : 0;
+          const ny = d > 1e-4 ? dy / d : -1;
+          rx = b.x + nx * minD;
+          ry = b.y + ny * minD;
+        }
+      }
+
+      for (let i = 0; i < this.pillars.length; i += 1) {
+        const p = this.pillars[i];
+        const minD = p.r + this.shuttleR;
+        const dx = rx - p.x;
+        const dy = ry - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d < minD) {
+          const nx = d > 1e-4 ? dx / d : 0;
+          const ny = d > 1e-4 ? dy / d : -1;
+          rx = p.x + nx * minD;
+          ry = p.y + ny * minD;
+          this._snagActive = true;
+        }
+      }
+
+      return {
+        x: MathUtil.clamp(rx, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX),
+        y: MathUtil.clamp(ry, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY),
+      };
+    }
+
+    _findBlockingPillar(ax, ay, bx, by) {
+      for (let i = 0; i < this.pillars.length; i += 1) {
+        const p = this.pillars[i];
+        if (MathUtil.segmentIntersectsCircle(ax, ay, bx, by, p.x, p.y, p.r + 2)) {
+          return p;
+        }
+      }
+      return null;
+    }
+
+    _trySlideAroundPillar(last, curX, curY, stepX, stepY, pillar) {
+      const candidates = [
+        { x: curX + stepX, y: curY },
+        { x: curX, y: curY + stepY },
+      ];
+      for (let i = 0; i < candidates.length; i += 1) {
+        const c = this._resolveSolidCollisions(
+          MathUtil.clamp(candidates[i].x, PLAY_BOUNDS.minX, PLAY_BOUNDS.maxX),
+          MathUtil.clamp(candidates[i].y, PLAY_BOUNDS.minY, PLAY_BOUNDS.maxY)
+        );
+        if (!this._findBlockingPillar(last.x, last.y, c.x, c.y)) {
+          return c;
+        }
+      }
+      if (Math.random() < 0.35) {
+        this._spawnSparks(pillar.x, pillar.y, 1, '#ff9436');
+      }
+      return null;
+    }
+
+    _getBobbin(id) {
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        if (this.bobbins[i].id === id) return this.bobbins[i];
+      }
+      return null;
+    }
+
+    _unwrapThread() {
+      let guard = 0;
+      while (this.anchors.length >= 2 && guard < 16) {
+        guard += 1;
+        const curr = this.anchors[this.anchors.length - 1];
+        if (curr.bobbinId === null) break;
+
+        const prev = this.anchors[this.anchors.length - 2];
+        const cross =
+          (curr.x - prev.x) * (this.tip.y - curr.y) -
+          (curr.y - prev.y) * (this.tip.x - curr.x);
+
+        if (cross * curr.side <= 0) {
+          const b = this._getBobbin(curr.bobbinId);
+          if (
+            b &&
+            !MathUtil.segmentIntersectsCircle(
+              prev.x,
+              prev.y,
+              this.tip.x,
+              this.tip.y,
+              b.x,
+              b.y,
+              b.coreR - 2
+            )
+          ) {
+            this.anchors.pop();
+            continue;
+          }
+        }
+        break;
+      }
+    }
+
+    _wrapThread() {
+      let guard = 0;
+      while (guard < 16) {
+        guard += 1;
+        const last = this.anchors[this.anchors.length - 1];
+        let bestHit = null;
+
+        for (let i = 0; i < this.bobbins.length; i += 1) {
+          const b = this.bobbins[i];
+          const hit = MathUtil.segmentCircleClosest(
+            last.x,
+            last.y,
+            this.tip.x,
+            this.tip.y,
+            b.x,
+            b.y,
+            b.hitR
+          );
+          if (!hit) continue;
+          if (last.bobbinId === b.id && hit.t < 0.03) continue;
+          if (!bestHit || hit.t < bestHit.hit.t) {
+            bestHit = { bobbin: b, hit };
+          }
+        }
+
+        if (!bestHit) break;
+
+        const b = bestHit.bobbin;
+        const dx = this.tip.x - last.x;
+        const dy = this.tip.y - last.y;
+        const det = dx * (b.y - last.y) - dy * (b.x - last.x);
+        const side = det >= 0 ? 1 : -1;
+
+        let nextAngle;
+        if (last.bobbinId === b.id) {
+          nextAngle = last.angle + side * PEG_STEP;
+        } else {
+          const distToLast = Math.hypot(last.x - b.x, last.y - b.y);
+          const baseAngle = Math.atan2(last.y - b.y, last.x - b.x);
+          const ratio = MathUtil.clamp(b.wrapR / Math.max(distToLast, b.wrapR + 0.01), -1, 1);
+          nextAngle = baseAngle + side * Math.acos(ratio);
+        }
+
+        let vx = b.x + Math.cos(nextAngle) * b.wrapR;
+        let vy = b.y + Math.sin(nextAngle) * b.wrapR;
+
+        if (Math.hypot(vx - last.x, vy - last.y) < 1.5) {
+          nextAngle += side * PEG_STEP;
+          vx = b.x + Math.cos(nextAngle) * b.wrapR;
+          vy = b.y + Math.sin(nextAngle) * b.wrapR;
+        }
+
+        this.anchors.push({
+          x: vx,
+          y: vy,
+          bobbinId: b.id,
+          angle: nextAngle,
+          side,
+        });
+      }
+    }
+
+    _recomputeLengthAndWraps() {
+      let totalLen = 0;
+      for (let i = 1; i < this.anchors.length; i += 1) {
+        totalLen += Math.hypot(
+          this.anchors[i].x - this.anchors[i - 1].x,
+          this.anchors[i].y - this.anchors[i - 1].y
+        );
+      }
+      const last = this.anchors[this.anchors.length - 1];
+      totalLen += Math.hypot(this.tip.x - last.x, this.tip.y - last.y);
+      this.threadUsedPx = totalLen;
+
+      // Reset wrap totals (locked pegs determine completion; live partial smooths visual arc)
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        this.bobbins[i].wrappedRadians = 0;
+        this.bobbins[i].visualRadians = 0;
+      }
+
+      for (let i = 1; i < this.anchors.length; i += 1) {
+        const a = this.anchors[i];
+        const prev = this.anchors[i - 1];
+        if (a.bobbinId && prev.bobbinId === a.bobbinId) {
+          const b = this._getBobbin(a.bobbinId);
+          if (b) {
+            const delta = MathUtil.angleDiff(prev.angle, a.angle);
+            b.wrappedRadians += delta;
+            b.visualRadians += delta;
+          }
+        }
+      }
+
+      // Smooth sub-peg arc contribution from live tip
+      if (last.bobbinId) {
+        const activeBobbin = this._getBobbin(last.bobbinId);
+        if (activeBobbin) {
+          const tipAngle = Math.atan2(this.tip.y - activeBobbin.y, this.tip.x - activeBobbin.x);
+          const partial = MathUtil.angleDiff(last.angle, tipAngle);
+          if (partial * last.side > 0) {
+            activeBobbin.visualRadians += MathUtil.clamp(partial, -PEG_STEP * 1.8, PEG_STEP * 1.8);
+          }
+        }
+      }
+
+      let progressSum = 0;
+      let completedCount = 0;
+      this._wrongDirectionActive = false;
+
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        const lockedTurns = b.wrappedRadians / (Math.PI * 2);
+        const visualTurns = b.visualRadians / (Math.PI * 2);
+
+        let validLocked = 0;
+        let validVisual = 0;
+        b.invalidReverse = false;
+
+        if (b.dir === 'CW') {
+          validLocked = Math.max(0, lockedTurns);
+          validVisual = Math.max(0, visualTurns);
+          if (visualTurns < -0.14) {
+            b.invalidReverse = true;
+            this._wrongDirectionActive = true;
+          }
+        } else if (b.dir === 'CCW') {
+          validLocked = Math.max(0, -lockedTurns);
+          validVisual = Math.max(0, -visualTurns);
+          if (visualTurns > 0.14) {
+            b.invalidReverse = true;
+            this._wrongDirectionActive = true;
+          }
+        } else {
+          validLocked = Math.abs(lockedTurns);
+          validVisual = Math.abs(visualTurns);
+        }
+
+        const wasDone = b.completed;
+        b.completed = validLocked >= b.requiredWraps - 0.1;
+        b.validWraps = b.completed ? Math.max(b.requiredWraps, validVisual) : validVisual;
+
+        if (b.completed) {
+          completedCount += 1;
+          if (!wasDone) {
+            this._completionFlash = 1;
+            this._spawnSparks(b.x, b.y, 18, '#ffd485');
+            this._setFeedback(`Valid wrap! ${b.label} energized`, 'valid', 2.4);
+          }
+        }
+
+        progressSum += MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1);
+      }
+
+      this._lastCompletedCount = completedCount;
+      this.progress = this.bobbins.length > 0 ? progressSum / this.bobbins.length : 0;
+    }
+
+    _checkVentHazards() {
+      if (this.vents.length === 0) return;
+
+      for (let i = 0; i < this.vents.length; i += 1) {
+        const vent = this.vents[i];
+        if (Math.hypot(this.tip.x - vent.x, this.tip.y - vent.y) <= vent.r + this.shuttleR) {
+          this._ventHazardActive = true;
+          if (Math.random() < 0.5) {
+            this._spawnSparks(this.tip.x, this.tip.y, 2, '#ff4524');
+          }
+          return;
+        }
+
+        for (let j = 1; j < this.anchors.length; j += 1) {
+          const a = this.anchors[j - 1];
+          const b = this.anchors[j];
+          if (MathUtil.segmentIntersectsCircle(a.x, a.y, b.x, b.y, vent.x, vent.y, vent.r)) {
+            this._ventHazardActive = true;
+            return;
+          }
+        }
+
+        const last = this.anchors[this.anchors.length - 1];
+        if (MathUtil.segmentIntersectsCircle(last.x, last.y, this.tip.x, this.tip.y, vent.x, vent.y, vent.r)) {
+          this._ventHazardActive = true;
+          return;
+        }
+      }
+    }
+
+    _updateTension(dt) {
+      const speed = Math.hypot(this.tip.vx, this.tip.vy);
+      const speedFactor = MathUtil.clamp(speed / 760, 0, 1);
+      const spoolRatio = MathUtil.clamp(this.threadUsedPx / this.threadMaxPx, 0, 1);
+      const baseline = 0.12 + speedFactor * 0.14 + spoolRatio * 0.16;
+
+      let rate = 0;
+      if (this._ventHazardActive) rate += 0.62;
+      if (this._snagActive) rate += 0.44;
+      if (this._wrongDirectionActive) rate += 0.34;
+
+      if (rate > 0) {
+        this.tension = MathUtil.clamp(this.tension + rate * dt, baseline, 1);
+      } else {
+        const relax = (baseline - this.tension) * Math.min(1, 3.2 * dt);
+        this.tension = MathUtil.clamp(this.tension + relax, 0.08, 1);
+      }
+    }
+
+    _updateBobbinVisuals(dt) {
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        const targetGlow = b.completed ? 1 : MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1) * 0.7;
+        b.glowPulse += (targetGlow - b.glowPulse) * Math.min(1, 8 * dt);
+      }
+    }
+
+    _evaluateFeedback() {
+      if (this._ventHazardActive) {
+        this._setFeedback('Magma vent contact — pull thread clear!', 'danger', 0.4);
+      } else if (this._wrongDirectionActive) {
+        this._setFeedback('Wrong wind direction — reverse to unwind', 'warn', 0.4);
+      } else if (this._snagActive) {
+        this._setFeedback('Thread snagged on basalt pillar — tension rising', 'warn', 0.4);
+      } else if (this.threadMaxPx - this.threadUsedPx < this.threadMaxPx * 0.14) {
+        this._setFeedback('Low spool remaining — tighten your route', 'warn', 0.4);
+      }
+    }
+
+    _setFeedback(text, tone, ttl) {
+      this.feedback.text = text;
+      this.feedback.tone = tone;
+      this.feedback.ttl = ttl;
+    }
+
+    _checkOutcome() {
+      const remainingM = Math.max(0, (this.threadMaxPx - this.threadUsedPx) / PIXELS_PER_METER);
+      const allDone = this.bobbins.length > 0 && this._lastCompletedCount === this.bobbins.length;
+
+      if (allDone && this.tension < 1 && remainingM > 0) {
+        this.active = false;
+        this.paused = true;
+        this.pointer.active = false;
+        if (typeof this.callbacks.onVictory === 'function') {
+          this.callbacks.onVictory({
+            chamber: this.chamber,
+            elapsedSec: this.elapsedSec,
+            threadLeftM: Math.round(remainingM),
+            progressPct: 100,
+          });
+        }
+        return;
+      }
+
+      let failReason = null;
+      if (this.tension >= 0.995) {
+        failReason = this._ventHazardActive
+          ? 'Magma vent heat severed the filament.'
+          : 'Thread tension exceeded breaking point.';
+      } else if (remainingM <= 0.2) {
+        failReason = 'Spool exhausted before the obsidian lattice could lock.';
+      } else if (this.timeRemaining <= 0) {
+        failReason = 'Chamber timer expired before stabilization.';
+      }
+
+      if (failReason) {
+        this.active = false;
+        this.paused = true;
+        this.pointer.active = false;
+        if (typeof this.callbacks.onFailure === 'function') {
+          this.callbacks.onFailure({
+            chamber: this.chamber,
+            reason: failReason,
+            elapsedSec: this.elapsedSec,
+            timeRemainingSec: this.timeRemaining,
+            threadLeftM: Math.max(0, Math.round(remainingM)),
+            progressPct: Math.round(this.progress * 100),
+          });
+        }
+      }
+    }
+
+    _emitTelemetry() {
+      if (typeof this.callbacks.onTelemetry !== 'function') return;
+      const threadLeftPx = Math.max(0, this.threadMaxPx - this.threadUsedPx);
+      this.callbacks.onTelemetry({
+        chamber: this.chamber,
+        threadLeftM: Math.round(threadLeftPx / PIXELS_PER_METER),
+        threadPct: Math.round((threadLeftPx / this.threadMaxPx) * 100),
+        tensionPct: Math.round(this.tension * 100),
+        progressPct: Math.round(this.progress * 100),
+        timeRemainingSec: this.timeRemaining,
+        feedbackText: this.feedback.text,
+        feedbackTone: this.feedback.tone,
+      });
+    }
+
+    _spawnSparks(x, y, count, color) {
+      for (let i = 0; i < count; i += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 45 + Math.random() * 145;
+        this.sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 20,
+          life: 0.35 + Math.random() * 0.35,
+          maxLife: 0.7,
+          radius: 1.5 + Math.random() * 2.2,
+          color,
+        });
+      }
+    }
+
+    _updateSparks(dt) {
+      for (let i = this.sparks.length - 1; i >= 0; i -= 1) {
+        const s = this.sparks[i];
+        s.life -= dt;
+        if (s.life <= 0) {
+          this.sparks.splice(i, 1);
+          continue;
+        }
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 120 * dt;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Canvas Rendering Helpers
+    // -----------------------------------------------------------------------
+
+    _drawChamberBounds(ctx) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 148, 54, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(
+        PLAY_BOUNDS.minX - 8,
+        PLAY_BOUNDS.minY - 8,
+        PLAY_BOUNDS.maxX - PLAY_BOUNDS.minX + 16,
+        PLAY_BOUNDS.maxY - PLAY_BOUNDS.minY + 16
+      );
+
+      if (this._completionFlash > 0) {
+        ctx.fillStyle = `rgba(255, 212, 133, ${0.08 * this._completionFlash})`;
+        ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
+      ctx.restore();
+    }
+
+    _drawMagmaVents(ctx) {
+      for (let i = 0; i < this.vents.length; i += 1) {
+        const v = this.vents[i];
+        const pulse = 0.8 + Math.sin(this.time * 4 + i) * 0.2;
+
+        ctx.save();
+        const aura = ctx.createRadialGradient(v.x, v.y, v.r * 0.2, v.x, v.y, v.r * 1.9);
+        aura.addColorStop(0, `rgba(255, 72, 28, ${0.52 * pulse})`);
+        aura.addColorStop(0.6, `rgba(199, 32, 14, ${0.22 * pulse})`);
+        aura.addColorStop(1, 'rgba(199, 32, 14, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, v.r * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#230b08';
+        ctx.strokeStyle = '#ff5724';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, v.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(255, 148, 54, ${0.75 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(v.x, v.y, v.r * 0.44, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    _drawBasaltPillars(ctx) {
+      for (let i = 0; i < this.pillars.length; i += 1) {
+        const p = this.pillars[i];
+        ctx.save();
+
+        // Subtle shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.arc(p.x + 3, p.y + 5, p.r + 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Octagonal carved basalt block
+        ctx.beginPath();
+        const sides = 8;
+        for (let s = 0; s < sides; s += 1) {
+          const ang = (s / sides) * Math.PI * 2 + Math.PI / 8;
+          const px = p.x + Math.cos(ang) * p.r;
+          const py = p.y + Math.sin(ang) * p.r;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r);
+        grad.addColorStop(0, '#302836');
+        grad.addColorStop(1, '#141118');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = this._snagActive ? 'rgba(255, 118, 52, 0.65)' : 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Inner chisel mark
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 0.48, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    _drawOriginSpool(ctx) {
+      const { x, y } = this.origin;
+      ctx.save();
+
+      ctx.fillStyle = 'rgba(255, 148, 54, 0.16)';
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1b1620';
+      ctx.strokeStyle = '#ff9436';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffd485';
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    _drawBobbins(ctx) {
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        const ratio = MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1);
+
+        ctx.save();
+
+        // Radiant aura
+        const auraColor = b.invalidReverse
+          ? 'rgba(224, 52, 34, 0.35)'
+          : b.completed
+          ? 'rgba(255, 208, 112, 0.34)'
+          : `rgba(255, 134, 54, ${0.14 + b.glowPulse * 0.22})`;
+
+        const aura = ctx.createRadialGradient(b.x, b.y, b.coreR * 0.4, b.x, b.y, b.collarR + 22);
+        aura.addColorStop(0, auraColor);
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.collarR + 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer collar track
+        ctx.strokeStyle = b.invalidReverse ? 'rgba(255, 86, 62, 0.45)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.collarR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Active wrap progress arc
+        if (ratio > 0.01) {
+          const startAng = -Math.PI * 0.5;
+          const anticlockwise = b.dir === 'CCW';
+          const endAng = anticlockwise
+            ? startAng - ratio * Math.PI * 2
+            : startAng + ratio * Math.PI * 2;
+
+          ctx.strokeStyle = b.completed ? '#ffd485' : '#ff8a2b';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.collarR, startAng, endAng, anticlockwise);
+          ctx.stroke();
+        }
+
+        // Directional arrows on CW / CCW bobbins
+        if (b.dir === 'CW' || b.dir === 'CCW') {
+          this._drawDirectionChevron(ctx, b.x, b.y, b.collarR + 10, b.dir === 'CW' ? 1 : -1, b.completed);
+        }
+
+        // Faceted basalt bobbin core
+        ctx.beginPath();
+        const facets = 10;
+        for (let f = 0; f < facets; f += 1) {
+          const ang = (f / facets) * Math.PI * 2;
+          const px = b.x + Math.cos(ang) * b.coreR;
+          const py = b.y + Math.sin(ang) * b.coreR;
+          if (f === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+
+        const bodyGrad = ctx.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, b.coreR);
+        bodyGrad.addColorStop(0, '#362d3d');
+        bodyGrad.addColorStop(1, '#141118');
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        ctx.strokeStyle = b.invalidReverse
+          ? '#ff4d36'
+          : b.completed
+          ? '#ffd485'
+          : 'rgba(255, 148, 54, 0.52)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Center magma core gem
+        ctx.fillStyle = b.completed ? '#ffd485' : b.invalidReverse ? '#ff4d36' : '#ff7a29';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Wrap count label below bobbin
+        const doneWraps = Math.min(b.requiredWraps, Math.floor(b.validWraps + 0.03));
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = b.completed ? '#ffd485' : '#cfc2b8';
+        ctx.fillText(`${doneWraps}/${b.requiredWraps}`, b.x, b.y + b.collarR + 18);
+
+        ctx.restore();
+      }
+    }
+
+    _drawDirectionChevron(ctx, cx, cy, radius, dirSign, completed) {
+      const color = completed ? 'rgba(255, 212, 133, 0.7)' : 'rgba(255, 168, 92, 0.78)';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.6;
+
+      // Draw two subtle curved arrows around top and bottom
+      const offsets = [-Math.PI * 0.5, Math.PI * 0.5];
+      for (let i = 0; i < offsets.length; i += 1) {
+        const mid = offsets[i];
+        const a0 = mid - dirSign * 0.28;
+        const a1 = mid + dirSign * 0.28;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, a0, a1, dirSign < 0);
+        ctx.stroke();
+
+        const tipX = cx + Math.cos(a1) * radius;
+        const tipY = cy + Math.sin(a1) * radius;
+        const tang = a1 + dirSign * (Math.PI * 0.5);
+
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(tipX - Math.cos(tang - 0.5) * 6, tipY - Math.sin(tang - 0.5) * 6);
+        ctx.lineTo(tipX - Math.cos(tang + 0.5) * 6, tipY - Math.sin(tang + 0.5) * 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawThread(ctx) {
+      if (this.anchors.length === 0) return;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const color =
+        this.tension > 0.78
+          ? THEME.threadDanger
+          : this.tension > 0.5
+          ? THEME.threadWarn
+          : THEME.threadCalm;
+
+      const glowColor =
+        this.tension > 0.78
+          ? 'rgba(255, 52, 30, 0.42)'
+          : 'rgba(255, 134, 46, 0.34)';
+
+      const tracePath = () => {
+        ctx.beginPath();
+        ctx.moveTo(this.anchors[0].x, this.anchors[0].y);
+        for (let i = 1; i < this.anchors.length; i += 1) {
+          ctx.lineTo(this.anchors[i].x, this.anchors[i].y);
+        }
+        ctx.lineTo(this.tip.x, this.tip.y);
+      };
+
+      // Outer molten glow
+      tracePath();
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // Core glowing thread
+      tracePath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawShuttle(ctx) {
+      const { x, y, angle } = this.tip;
+      ctx.save();
+
+      if (this.pointer.active) {
+        ctx.strokeStyle = 'rgba(255, 212, 133, 0.22)';
+        ctx.setLineDash([4, 6]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(this.pointer.x, this.pointer.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Shuttle glow
+      ctx.fillStyle = 'rgba(255, 148, 54, 0.26)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sleek diamond shuttle needle
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-4, 7);
+      ctx.lineTo(-8, 0);
+      ctx.lineTo(-4, -7);
+      ctx.closePath();
+
+      ctx.fillStyle = '#ffd485';
+      ctx.strokeStyle = '#ff6a1a';
+      ctx.lineWidth = 1.6;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawSparks(ctx) {
+      ctx.save();
+      for (let i = 0; i < this.sparks.length; i += 1) {
+        const s = this.sparks[i];
+        ctx.globalAlpha = MathUtil.clamp(s.life / s.maxLife, 0, 1);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    destroy() {
+      const canvas = this.stage.canvas;
+      canvas.removeEventListener('pointerdown', this._boundPointerDown);
+      window.removeEventListener('pointermove', this._boundPointerMove);
+      window.removeEventListener('pointerup', this._boundPointerUp);
+      window.removeEventListener('pointercancel', this._boundPointerUp);
     }
   }
 
@@ -433,7 +1570,10 @@
   class UIManager {
     /**
      * @param {{
-     *   onSettingsChange: (settings: { emberDensity: string, lavaGlow: boolean, forgeAudio: boolean, reducedMotion: boolean }) => void
+     *   onStartChamber: (chamber: object) => void,
+     *   onPauseChange: (paused: boolean) => void,
+     *   onExitChamber: () => void,
+     *   onSettingsChange: (settings: object) => void
      * }} callbacks
      */
     constructor(callbacks) {
@@ -451,9 +1591,14 @@
         hudLevelName: document.getElementById('hud-level-name'),
         hudThreadValue: document.getElementById('hud-thread-value'),
         hudThreadBar: document.getElementById('hud-thread-bar'),
+        hudTensionPod: document.getElementById('hud-tension-pod'),
+        hudTensionValue: document.getElementById('hud-tension-value'),
+        hudTensionBar: document.getElementById('hud-tension-bar'),
         hudProgressValue: document.getElementById('hud-progress-value'),
         hudProgressBar: document.getElementById('hud-progress-bar'),
         hudTimer: document.getElementById('hud-timer'),
+        hudHintPill: document.getElementById('hud-hint-pill'),
+        hudStatusText: document.getElementById('hud-status-text'),
         hudResolution: document.getElementById('hud-resolution'),
         pauseLevelSubtitle: document.getElementById('pause-level-subtitle'),
         victorySubtitle: document.getElementById('victory-subtitle'),
@@ -487,7 +1632,7 @@
 
     init() {
       this._renderLevelGrid();
-      this._syncChamberUI();
+      this._syncChamberLabels();
 
       document.addEventListener('click', this._boundClick);
       document.addEventListener('change', this._boundChange);
@@ -505,13 +1650,116 @@
 
       this.selectedChamberId = target.id;
       this._renderLevelGrid();
-      this._syncChamberUI();
+      this._syncChamberLabels();
+    }
+
+    unlockNextChamber(clearedChamberId) {
+      const next = CHAMBERS.find((c) => c.id === clearedChamberId + 1);
+      if (next && !next.unlocked) {
+        next.unlocked = true;
+        next.difficulty = next.id === 5 ? 'Crucible' : 'Apex';
+        this._renderLevelGrid();
+      }
     }
 
     updateResolution(width, height) {
       if (this.els.hudResolution) {
         this.els.hudResolution.textContent = `${width} × ${height}`;
       }
+    }
+
+    updateTelemetry(data) {
+      if (this.els.hudLevelNum) this.els.hudLevelNum.textContent = data.chamber.code;
+      if (this.els.hudLevelName) this.els.hudLevelName.textContent = data.chamber.name;
+
+      if (this.els.hudThreadValue) {
+        this.els.hudThreadValue.textContent = `${data.threadLeftM} m`;
+      }
+      if (this.els.hudThreadBar) {
+        this.els.hudThreadBar.style.width = `${data.threadPct}%`;
+        const parent = this.els.hudThreadBar.parentElement;
+        if (parent) parent.setAttribute('aria-valuenow', String(data.threadPct));
+      }
+
+      if (this.els.hudTensionValue) {
+        this.els.hudTensionValue.textContent = `${data.tensionPct}%`;
+      }
+      if (this.els.hudTensionBar) {
+        this.els.hudTensionBar.style.width = `${data.tensionPct}%`;
+        const parent = this.els.hudTensionBar.parentElement;
+        if (parent) parent.setAttribute('aria-valuenow', String(data.tensionPct));
+      }
+      if (this.els.hudTensionPod) {
+        const level =
+          data.tensionPct >= 78 ? 'critical' : data.tensionPct >= 50 ? 'warn' : 'normal';
+        this.els.hudTensionPod.dataset.tensionLevel = level;
+      }
+
+      if (this.els.hudProgressValue) {
+        this.els.hudProgressValue.textContent = `${data.progressPct}%`;
+      }
+      if (this.els.hudProgressBar) {
+        this.els.hudProgressBar.style.width = `${data.progressPct}%`;
+        const parent = this.els.hudProgressBar.parentElement;
+        if (parent) parent.setAttribute('aria-valuenow', String(data.progressPct));
+      }
+
+      if (this.els.hudTimer) {
+        this.els.hudTimer.textContent = formatDuration(data.timeRemainingSec);
+      }
+
+      if (this.els.hudStatusText) {
+        this.els.hudStatusText.textContent = data.feedbackText;
+      }
+      if (this.els.hudHintPill) {
+        this.els.hudHintPill.dataset.feedback = data.feedbackTone;
+      }
+    }
+
+    showVictory(summary) {
+      this.unlockNextChamber(summary.chamber.id);
+      const label = `${summary.chamber.code} · ${summary.chamber.name}`;
+
+      if (this.els.victorySubtitle) {
+        this.els.victorySubtitle.textContent = `${label} forged cleanly.`;
+      }
+      if (this.els.victoryTime) {
+        this.els.victoryTime.textContent = formatDuration(summary.elapsedSec);
+      }
+      if (this.els.victoryThread) {
+        this.els.victoryThread.textContent = `${summary.threadLeftM} m`;
+      }
+      if (this.els.victoryProgress) {
+        this.els.victoryProgress.textContent = `${summary.progressPct}%`;
+      }
+
+      const nextChamber = CHAMBERS.find((c) => c.id === summary.chamber.id + 1);
+      if (this.els.victoryNextBtn && this.els.victoryNextMeta) {
+        const hasNext = Boolean(nextChamber && nextChamber.unlocked);
+        this.els.victoryNextBtn.disabled = !hasNext;
+        this.els.victoryNextMeta.textContent = hasNext
+          ? `${nextChamber.code} · ${nextChamber.name}`
+          : 'All Chambers Cleared';
+      }
+
+      this._openOverlay('victory');
+    }
+
+    showFailure(summary) {
+      if (this.els.failureSubtitle) {
+        this.els.failureSubtitle.textContent = summary.reason;
+      }
+      if (this.els.failureProgress) {
+        this.els.failureProgress.textContent = `${summary.progressPct}%`;
+      }
+      if (this.els.failureTime) {
+        this.els.failureTime.textContent = formatDuration(summary.elapsedSec);
+      }
+      if (this.els.failureThread) {
+        this.els.failureThread.textContent = `${summary.threadLeftM} m`;
+      }
+
+      this._openOverlay('failure');
     }
 
     setState(nextState, screenName) {
@@ -541,15 +1789,30 @@
     }
 
     _enterChamberStage() {
+      const chamber = this.getSelectedChamber();
       this.screenHistory = [];
-      this._syncChamberUI();
+      this._syncChamberLabels();
       this.setState('stage');
+      if (typeof this.callbacks.onStartChamber === 'function') {
+        this.callbacks.onStartChamber(chamber);
+      }
     }
 
     _openOverlay(screenName) {
       this.screenHistory = [];
-      this._syncChamberUI();
+      this._syncChamberLabels();
       this.setState('overlay', screenName);
+      if (typeof this.callbacks.onPauseChange === 'function') {
+        this.callbacks.onPauseChange(true);
+      }
+    }
+
+    _resumeChamber() {
+      this.screenHistory = [];
+      this.setState('stage');
+      if (typeof this.callbacks.onPauseChange === 'function') {
+        this.callbacks.onPauseChange(false);
+      }
     }
 
     _advanceToNextChamber() {
@@ -599,79 +1862,12 @@
       }
     }
 
-    _syncChamberUI() {
+    _syncChamberLabels() {
       const chamber = this.getSelectedChamber();
       const label = `${chamber.code} · ${chamber.name}`;
-      const threadPct = Math.round((chamber.threadSample / chamber.threadMax) * 100);
-
       if (this.els.menuSelectedLevel) this.els.menuSelectedLevel.textContent = label;
       if (this.els.levelsPlayBadge) this.els.levelsPlayBadge.textContent = chamber.code;
-
-      if (this.els.hudLevelNum) this.els.hudLevelNum.textContent = chamber.code;
-      if (this.els.hudLevelName) this.els.hudLevelName.textContent = chamber.name;
-
-      if (this.els.hudThreadValue) {
-        this.els.hudThreadValue.textContent = `${chamber.threadSample} m`;
-      }
-      if (this.els.hudThreadBar) {
-        this.els.hudThreadBar.style.width = `${threadPct}%`;
-        const parent = this.els.hudThreadBar.parentElement;
-        if (parent) parent.setAttribute('aria-valuenow', String(threadPct));
-      }
-
-      if (this.els.hudProgressValue) {
-        this.els.hudProgressValue.textContent = `${chamber.progressSample}%`;
-      }
-      if (this.els.hudProgressBar) {
-        this.els.hudProgressBar.style.width = `${chamber.progressSample}%`;
-        const parent = this.els.hudProgressBar.parentElement;
-        if (parent) parent.setAttribute('aria-valuenow', String(chamber.progressSample));
-      }
-
-      if (this.els.hudTimer) {
-        this.els.hudTimer.textContent = formatDuration(chamber.timeSampleSec);
-      }
-
       if (this.els.pauseLevelSubtitle) this.els.pauseLevelSubtitle.textContent = label;
-
-      // Victory overlay fields
-      if (this.els.victorySubtitle) {
-        this.els.victorySubtitle.textContent = `${label} forged cleanly.`;
-      }
-      if (this.els.victoryTime) {
-        this.els.victoryTime.textContent = formatDuration(
-          Math.max(12, chamber.timeLimitSec - chamber.timeSampleSec + 42)
-        );
-      }
-      if (this.els.victoryThread) {
-        this.els.victoryThread.textContent = `${Math.round(chamber.threadSample * 0.4)} m`;
-      }
-      if (this.els.victoryProgress) {
-        this.els.victoryProgress.textContent = '100%';
-      }
-
-      const nextChamber = CHAMBERS.find((c) => c.id === chamber.id + 1);
-      if (this.els.victoryNextBtn && this.els.victoryNextMeta) {
-        const hasUnlockedNext = Boolean(nextChamber && nextChamber.unlocked);
-        this.els.victoryNextBtn.disabled = !hasUnlockedNext;
-        this.els.victoryNextMeta.textContent = hasUnlockedNext
-          ? `${nextChamber.code} · ${nextChamber.name}`
-          : 'All Unlocked Cleared';
-      }
-
-      // Failure overlay fields
-      if (this.els.failureSubtitle) {
-        this.els.failureSubtitle.textContent = `${label} collapsed before the lattice could lock.`;
-      }
-      if (this.els.failureProgress) {
-        this.els.failureProgress.textContent = `${chamber.progressSample}%`;
-      }
-      if (this.els.failureTime) {
-        this.els.failureTime.textContent = formatDuration(chamber.timeSampleSec);
-      }
-      if (this.els.failureThread) {
-        this.els.failureThread.textContent = '0 m';
-      }
     }
 
     _handleClick(event) {
@@ -679,8 +1875,7 @@
 
       const chamberCard = event.target.closest('[data-chamber-id]');
       if (chamberCard) {
-        const id = Number(chamberCard.dataset.chamberId);
-        this.selectChamber(id);
+        this.selectChamber(Number(chamberCard.dataset.chamberId));
         return;
       }
 
@@ -699,17 +1894,15 @@
       } else if (action === 'pause') {
         this._openOverlay('pause');
       } else if (action === 'resume') {
-        this.screenHistory = [];
-        this.setState('stage');
-      } else if (action === 'preview-victory') {
-        this._openOverlay('victory');
-      } else if (action === 'preview-failure') {
-        this._openOverlay('failure');
+        this._resumeChamber();
       } else if (action === 'next-level') {
         this._advanceToNextChamber();
       } else if (action === 'exit-to-title') {
         this.screenHistory = [];
         this.setState('menu', 'title');
+        if (typeof this.callbacks.onExitChamber === 'function') {
+          this.callbacks.onExitChamber();
+        }
       } else if (action === 'back') {
         this.goBack();
       }
@@ -740,7 +1933,7 @@
         if (this.screenHistory.length > 0) {
           this.goBack();
         } else if (this.activeScreen === 'pause') {
-          this.setState('stage');
+          this._resumeChamber();
         }
       } else if (this.state === 'menu' && this.activeScreen !== 'title') {
         this.goBack();
@@ -783,6 +1976,7 @@
       this.ui = null;
       this.backdrop = null;
       this.stage = null;
+      this.engine = null;
       this.rafId = null;
       this.lastTimestamp = 0;
     }
@@ -796,6 +1990,21 @@
       }
 
       this.ui = new UIManager({
+        onStartChamber: (chamber) => {
+          if (this.engine) {
+            this.engine.loadChamber(chamber);
+          }
+        },
+        onPauseChange: (paused) => {
+          if (this.engine) {
+            this.engine.setPaused(paused);
+          }
+        },
+        onExitChamber: () => {
+          if (this.engine) {
+            this.engine.stop();
+          }
+        },
         onSettingsChange: (nextSettings) => {
           if (this.backdrop) {
             this.backdrop.applySettings(nextSettings);
@@ -810,8 +2019,15 @@
         this.ui.updateResolution(width, height);
       });
 
+      this.engine = new ThreadEngine(this.stage, {
+        onTelemetry: (data) => this.ui.updateTelemetry(data),
+        onVictory: (summary) => this.ui.showVictory(summary),
+        onFailure: (summary) => this.ui.showFailure(summary),
+      });
+
       this.ui.init();
       this.stage.init();
+      this.engine.init();
       this.start();
     }
 
@@ -824,7 +2040,12 @@
         this.lastTimestamp = timestamp;
 
         this.backdrop.update(dt);
+        this.engine.update(dt);
+
         this.backdrop.render(this.stage.ctx);
+        if (this.ui.state !== 'menu') {
+          this.engine.render(this.stage.ctx);
+        }
 
         this.rafId = window.requestAnimationFrame(loop);
       };
@@ -837,6 +2058,7 @@
         window.cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+      if (this.engine) this.engine.destroy();
       if (this.stage) this.stage.destroy();
       if (this.ui) this.ui.destroy();
     }
