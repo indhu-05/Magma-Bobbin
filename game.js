@@ -1773,8 +1773,12 @@
     }
 
     setPaused(isPaused) {
-      this.paused = isPaused;
-      if (isPaused) {
+      if (!isPaused && !this.active) {
+        this.paused = true;
+        return;
+      }
+      this.paused = Boolean(isPaused);
+      if (this.paused) {
         this._releasePointer();
       }
     }
@@ -1799,11 +1803,10 @@
     }
 
     update(dt) {
-      this.time += dt;
-      this._updateSparks(dt);
-      this._updateVisualEffects(dt);
-
       if (this._finale.active) {
+        this.time += dt;
+        this._updateSparks(dt);
+        this._updateVisualEffects(dt);
         if (this.sound) {
           this.sound.updateAmbienceAndMotion(0, 0.25, 0.2, false, false);
         }
@@ -1811,14 +1814,17 @@
         return;
       }
 
-      this._updateChamberFog(dt);
-
       if (!this.active || this.paused) {
         if (this.sound) {
           this.sound.updateAmbienceAndMotion(0, 0, 0, this.active, this.paused);
         }
         return;
       }
+
+      this.time += dt;
+      this._updateSparks(dt);
+      this._updateVisualEffects(dt);
+      this._updateChamberFog(dt);
 
       this.elapsedSec += dt;
       this.timeRemaining = Math.max(0, this.timeRemaining - dt);
@@ -3852,8 +3858,10 @@
       this.progressData = ProgressStorage.load();
       this.state = 'menu'; // 'menu' | 'stage' | 'overlay'
       this.activeScreen = 'title';
+      this.overlayOrigin = 'pause'; // 'pause' | 'victory' | 'failure'
       this.screenHistory = [];
       this.selectedChamberId = this.progressData.selectedChamberId;
+      this.playingChamberId = null;
       this._resetConfirmArmed = false;
 
       this.settings = { ...this.progressData.settings };
@@ -4171,7 +4179,23 @@
       this._openOverlay('failure');
     }
 
+    getGameState() {
+      if (this.state === 'stage') return 'playing';
+      if (this.state === 'overlay') {
+        if (
+          this.activeScreen === 'victory' ||
+          this.activeScreen === 'failure' ||
+          this.activeScreen === 'pause'
+        ) {
+          return this.activeScreen === 'pause' ? 'paused' : this.activeScreen;
+        }
+        return this.overlayOrigin === 'pause' ? 'paused' : this.overlayOrigin;
+      }
+      return 'main-menu';
+    }
+
     setState(nextState, screenName) {
+      this._disarmResetButton();
       this.state = nextState;
       if (screenName) {
         this.activeScreen = screenName;
@@ -4180,6 +4204,7 @@
     }
 
     openScreen(screenName) {
+      this._disarmResetButton();
       if (this.activeScreen && this.activeScreen !== screenName) {
         this.screenHistory.push(this.activeScreen);
       }
@@ -4188,17 +4213,24 @@
     }
 
     goBack() {
+      this._disarmResetButton();
       const previous = this.screenHistory.pop();
       if (previous) {
         this.activeScreen = previous;
       } else {
-        this.activeScreen = this.state === 'overlay' ? 'pause' : 'title';
+        this.activeScreen = this.state === 'overlay' ? this.overlayOrigin : 'title';
       }
       this._syncView();
     }
 
-    _enterChamberStage() {
+    _enterChamberStage(chamberId = null) {
+      if (chamberId !== null) {
+        this.selectChamber(chamberId);
+      }
       const chamber = this.getSelectedChamber();
+      if (!chamber || !chamber.unlocked) return;
+      this.playingChamberId = chamber.id;
+      this.overlayOrigin = 'pause';
       this.screenHistory = [];
       this._syncChamberLabels();
       this.setState('stage');
@@ -4215,6 +4247,9 @@
       ) {
         return;
       }
+      this._disarmResetButton();
+      this.overlayOrigin =
+        screenName === 'victory' || screenName === 'failure' ? screenName : 'pause';
       this.screenHistory = [];
       this._syncChamberLabels();
       this.setState('overlay', screenName);
@@ -4223,7 +4258,14 @@
       }
     }
 
+    pauseIfPlaying() {
+      if (this.state === 'stage') {
+        this._openOverlay('pause');
+      }
+    }
+
     _resumeChamber() {
+      if (this.playingChamberId === null || this.overlayOrigin !== 'pause') return;
       this.screenHistory = [];
       this.setState('stage');
       if (typeof this.callbacks.onPauseChange === 'function') {
@@ -4232,12 +4274,13 @@
     }
 
     _advanceToNextChamber() {
-      const currentIdx = CHAMBERS.findIndex((c) => c.id === this.selectedChamberId);
+      const originId = this.playingChamberId || this.selectedChamberId;
+      const currentIdx = CHAMBERS.findIndex((c) => c.id === originId);
       const next = CHAMBERS[currentIdx + 1];
       if (next && next.unlocked) {
-        this.selectChamber(next.id);
-        this._enterChamberStage();
+        this._enterChamberStage(next.id);
       } else {
+        this.playingChamberId = null;
         this.screenHistory = [];
         this.setState('menu', 'levels');
       }
@@ -4301,10 +4344,13 @@
 
     _syncChamberLabels() {
       const chamber = this.getSelectedChamber();
+      const activeChamber =
+        CHAMBERS.find((c) => c.id === this.playingChamberId) || chamber;
       const label = `${chamber.code} · ${chamber.name}`;
+      const activeLabel = `${activeChamber.code} · ${activeChamber.name}`;
       if (this.els.menuSelectedLevel) this.els.menuSelectedLevel.textContent = label;
       if (this.els.levelsPlayBadge) this.els.levelsPlayBadge.textContent = chamber.code;
-      if (this.els.pauseLevelSubtitle) this.els.pauseLevelSubtitle.textContent = label;
+      if (this.els.pauseLevelSubtitle) this.els.pauseLevelSubtitle.textContent = activeLabel;
       if (this.els.levelsObjectiveText) {
         this.els.levelsObjectiveText.textContent = `${chamber.objective} (${chamber.threadMax} m spool · ${chamber.fog.label})`;
       }
@@ -4333,10 +4379,14 @@
       const action = actionTrigger.dataset.action;
       if (action === 'toggle-mute') {
         this.toggleMute();
-      } else if (action === 'play' || action === 'restart') {
+      } else if (action === 'play') {
         this._lastSeamTrackKey = '';
         this._playUiSound('start');
         this._enterChamberStage();
+      } else if (action === 'restart') {
+        this._lastSeamTrackKey = '';
+        this._playUiSound('start');
+        this._enterChamberStage(this.playingChamberId || this.selectedChamberId);
       } else if (action === 'pause') {
         this._playUiSound('tap');
         this._openOverlay('pause');
@@ -4349,7 +4399,10 @@
         this._advanceToNextChamber();
       } else if (action === 'exit-to-title') {
         this._playUiSound('tap');
+        this.playingChamberId = null;
+        this.overlayOrigin = 'pause';
         this.screenHistory = [];
+        this._syncChamberLabels();
         this.setState('menu', 'title');
         if (typeof this.callbacks.onExitChamber === 'function') {
           this.callbacks.onExitChamber();
@@ -4359,7 +4412,6 @@
         this._handleResetProgress();
       } else if (action === 'back') {
         this._playUiSound('tap');
-        this._disarmResetButton();
         this.goBack();
       }
     }
@@ -4444,6 +4496,7 @@
 
     _syncView() {
       this.body.dataset.state = this.state;
+      this.body.dataset.gameState = this.getGameState();
 
       const showHud = this.state === 'stage' || this.state === 'overlay';
       const showMenu = this.state === 'menu' || this.state === 'overlay';
@@ -4482,6 +4535,11 @@
       this.engine = null;
       this.rafId = null;
       this.lastTimestamp = 0;
+      this._boundAppVisibility = () => {
+        if (document.visibilityState === 'hidden' && this.ui) {
+          this.ui.pauseIfPlaying();
+        }
+      };
     }
 
     init() {
@@ -4557,6 +4615,7 @@
       this.engine.setReducedMotion(this.ui.settings.reducedMotion);
       this.stage.init();
       this.engine.init();
+      document.addEventListener('visibilitychange', this._boundAppVisibility);
       this.start();
     }
 
@@ -4587,6 +4646,7 @@
         window.cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+      document.removeEventListener('visibilitychange', this._boundAppVisibility);
       if (this.engine) this.engine.destroy();
       if (this.stage) this.stage.destroy();
       if (this.ui) this.ui.destroy();
