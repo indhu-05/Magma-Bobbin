@@ -252,34 +252,41 @@
       code: '07',
       name: 'Magma Hourglass',
       patternName: 'Hourglass Knot',
-      objective: 'Cross the narrow hourglass neck while keeping tension below 76%.',
+      objective: 'Thread the 5-bobbin hourglass crossover (75% max tension, 390 m spool).',
+      instructions: 'Cross through the central Neck Fulcrum twice in opposite directions without snagging the neck pillars.',
+      fx: 'hourglass-vortex',
       difficulty: 'Peril',
-      threadMax: 385,
-      timeLimitSec: 120,
-      maxTensionPct: 76,
-      tensionScale: 1.32,
+      threadMax: 390,
+      timeLimitSec: 130,
+      maxTensionPct: 75,
+      tensionScale: 1.38,
       unlocked: false,
-      fog: { label: 'Ash Surge', count: 5, speed: 68, maxOpacity: 0.74, maxOcclusion: 0.88, rx: 220, ry: 150 },
+      fog: { label: 'Ash Surge', count: 5, speed: 68, maxOpacity: 0.74, maxOcclusion: 0.87, rx: 220, ry: 150 },
       origin: { x: 640, y: 595 },
       bobbins: [
-        { id: 'b1', label: 'SW Basin', x: 410, y: 485, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b2', label: 'SE Basin', x: 870, y: 485, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
-        { id: 'b3', label: 'NW Basin', x: 410, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b4', label: 'NE Basin', x: 870, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b1', label: 'SW Basin', x: 365, y: 490, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'SE Basin', x: 915, y: 490, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b3', label: 'Neck Fulcrum', x: 640, y: 365, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'NW Basin', x: 365, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b5', label: 'NE Basin', x: 915, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CW', wraps: 2, label: 'SW Basin' },
-        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'SE Basin' },
-        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'NW Basin' },
-        { bobbinId: 'b4', dir: 'CCW', wraps: 1, label: 'NE Basin' },
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'SW Basin', group: 1 },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'Neck Fulcrum', group: 1 },
+        { bobbinId: 'b2', dir: 'CW', wraps: 1, label: 'SE Basin', group: 1 },
+        { bobbinId: 'b5', dir: 'CCW', wraps: 1, label: 'NE Basin', group: 2 },
+        { bobbinId: 'b3', dir: 'CW', wraps: 1, label: 'Neck Fulcrum', group: 2 },
+        { bobbinId: 'b4', dir: 'CCW', wraps: 2, label: 'NW Basin', group: 2 },
       ],
       pillars: [
-        { x: 540, y: 355, r: 30 },
-        { x: 740, y: 355, r: 30 },
+        { x: 500, y: 425, r: 26 },
+        { x: 780, y: 425, r: 26 },
+        { x: 500, y: 300, r: 26 },
+        { x: 780, y: 300, r: 26 },
       ],
       vents: [
-        { x: 640, y: 230, r: 24 },
-        { x: 640, y: 485, r: 24 },
+        { x: 640, y: 215, r: 23 },
+        { x: 640, y: 505, r: 23 },
       ],
     },
     {
@@ -287,35 +294,40 @@
       code: '08',
       name: 'Venturi Braid',
       patternName: 'Venturi Braid',
-      objective: 'Double-wrap 4 spools between twin vent corridors (75% max tension).',
+      objective: 'Complete the 6-step Venturi Braid through thick fog & drafts (73% max tension).',
+      instructions: 'Stay calm in the thermal draft: wrap 01–03 (Intake), then coil 04–06 cleanly between the 3 vents.',
+      fx: 'venturi-draft',
       difficulty: 'Volatile',
-      threadMax: 420,
-      timeLimitSec: 130,
-      maxTensionPct: 75,
-      tensionScale: 1.35,
+      threadMax: 425,
+      timeLimitSec: 135,
+      maxTensionPct: 73,
+      tensionScale: 1.4,
       unlocked: false,
-      fog: { label: 'Caldera Fog', count: 6, speed: 70, maxOpacity: 0.78, maxOcclusion: 0.90, rx: 224, ry: 152 },
-      origin: { x: 175, y: 375 },
+      fog: { label: 'Caldera Fog', count: 6, speed: 72, maxOpacity: 0.78, maxOcclusion: 0.90, rx: 224, ry: 152 },
+      origin: { x: 165, y: 375 },
       bobbins: [
-        { id: 'b1', label: 'Entry Spool', x: 395, y: 235, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b2', label: 'South Valve', x: 640, y: 495, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b3', label: 'North Valve', x: 640, y: 215, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b4', label: 'Exit Spool', x: 965, y: 375, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b1', label: 'West Gate', x: 365, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b2', label: 'South Valve', x: 595, y: 505, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'North Valve', x: 595, y: 220, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'Braid Core', x: 830, y: 375, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b5', label: 'East Anchor', x: 1060, y: 235, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'Entry Spool' },
-        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'South Valve' },
-        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'North Valve' },
-        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'Exit Spool' },
+        { bobbinId: 'b1', dir: 'CCW', wraps: 1, label: 'West Gate', group: 1 },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'South Valve', group: 1 },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'North Valve', group: 1 },
+        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'Braid Core', group: 2 },
+        { bobbinId: 'b5', dir: 'CCW', wraps: 2, label: 'East Anchor', group: 2 },
+        { bobbinId: 'b4', dir: 'CW', wraps: 1, label: 'Braid Core', group: 2 },
       ],
       pillars: [
-        { x: 515, y: 355, r: 28 },
-        { x: 805, y: 355, r: 28 },
+        { x: 475, y: 370, r: 28 },
+        { x: 950, y: 495, r: 28 },
       ],
       vents: [
-        { x: 395, y: 485, r: 25 },
-        { x: 815, y: 225, r: 24 },
-        { x: 815, y: 510, r: 24 },
+        { x: 365, y: 505, r: 24 },
+        { x: 825, y: 205, r: 23 },
+        { x: 825, y: 530, r: 23 },
       ],
     },
     {
@@ -323,12 +335,13 @@
       code: '09',
       name: 'Obsidian Gauntlet',
       patternName: 'Five-Spool Chain',
-      objective: 'Link all 5 gauntlet spools in sequence under 74% peak tension.',
+      objective: 'Link all 5 gauntlet spools in sequence under 72% peak tension.',
+      fx: 'gauntlet-surge',
       difficulty: 'Severe',
       threadMax: 465,
       timeLimitSec: 135,
-      maxTensionPct: 74,
-      tensionScale: 1.38,
+      maxTensionPct: 72,
+      tensionScale: 1.42,
       unlocked: false,
       fog: { label: 'Abyssal Mist', count: 6, speed: 74, maxOpacity: 0.80, maxOcclusion: 0.92, rx: 228, ry: 154 },
       origin: { x: 165, y: 555 },
@@ -361,12 +374,13 @@
       code: '10',
       name: 'Core Nexus',
       patternName: 'Core Singularity',
-      objective: 'Master all 5 Nexus coils amidst Caldera Shroud fog (72% max tension).',
+      objective: 'Master all 5 Nexus coils amidst Caldera Shroud fog (70% max tension).',
+      fx: 'nexus-core',
       difficulty: 'Apex',
       threadMax: 500,
       timeLimitSec: 145,
-      maxTensionPct: 72,
-      tensionScale: 1.42,
+      maxTensionPct: 70,
+      tensionScale: 1.45,
       unlocked: false,
       fog: { label: 'Caldera Shroud', count: 6, speed: 78, maxOpacity: 0.84, maxOcclusion: 0.94, rx: 232, ry: 156 },
       origin: { x: 640, y: 595 },
@@ -1370,6 +1384,7 @@
       ctx.scale(this.stage.scale, this.stage.scale);
 
       this._drawChamberBounds(ctx);
+      this._drawChamberEffects(ctx);
       this._drawSeamBlueprint(ctx);
       this._drawMagmaVents(ctx);
       this._drawBasaltPillars(ctx);
@@ -2296,6 +2311,63 @@
       if (this._completionFlash > 0) {
         ctx.fillStyle = `rgba(255, 212, 133, ${0.08 * this._completionFlash})`;
         ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      }
+      ctx.restore();
+    }
+
+    _drawChamberEffects(ctx) {
+      const fx = this.chamber.fx;
+      const t = this.reducedMotion ? this.time * 0.25 : this.time;
+
+      ctx.save();
+      if (fx === 'hourglass-vortex') {
+        // Rotating thermal vortex rings & hourglass axis framing the Neck Fulcrum
+        const cx = 640;
+        const cy = 365;
+        ctx.strokeStyle = 'rgba(255, 148, 54, 0.16)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([12, 14]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 86, t * 0.4, t * 0.4 + Math.PI * 1.6);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 212, 133, 0.12)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 118, -t * 0.3, -t * 0.3 + Math.PI * 1.4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Subtle hourglass basin diagonals
+        ctx.strokeStyle = 'rgba(255, 118, 46, 0.08)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(365, 225);
+        ctx.lineTo(915, 490);
+        ctx.moveTo(915, 225);
+        ctx.lineTo(365, 490);
+        ctx.stroke();
+      } else if (fx === 'venturi-draft') {
+        // Horizontal thermal draft streaks sweeping through the Venturi corridor
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 7; i += 1) {
+          const laneY = 175 + i * 64;
+          const speed = 135 + (i % 3) * 45;
+          const xStart = ((t * speed + i * 210) % 1340) - 90;
+          const len = 70 + (i % 2) * 38;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 148, 54, 0.14)' : 'rgba(255, 212, 133, 0.09)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(xStart, laneY);
+          ctx.lineTo(xStart + len, laneY + Math.sin(t * 2 + i) * 4);
+          ctx.stroke();
+        }
+      } else if (fx === 'gauntlet-surge' || fx === 'nexus-core') {
+        const pulse = 0.08 + Math.sin(t * 2.1) * 0.04;
+        ctx.strokeStyle = `rgba(255, 118, 46, ${pulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(640, 355, 165 + Math.sin(t * 1.4) * 8, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     }
