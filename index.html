@@ -74,22 +74,25 @@
           </div>
         </div>
 
-        <!-- Weave Progress -->
+        <!-- Weave Progress & Seam Pattern Sequence -->
         <div class="hud-cluster hud-cluster--center">
           <div class="hud-pod hud-pod--progress">
             <div class="hud-pod__head">
-              <span class="hud-label">Weave Progress</span>
-              <span id="hud-progress-value" class="hud-value hud-value--mono">64%</span>
+              <span class="hud-label">Seam Pattern</span>
+              <span id="hud-progress-value" class="hud-value hud-value--mono">0%</span>
             </div>
             <div
               class="hud-meter hud-meter--wide"
               role="progressbar"
-              aria-label="Level Progress"
+              aria-label="Seam Pattern Progress"
               aria-valuemin="0"
               aria-valuemax="100"
-              aria-valuenow="64"
+              aria-valuenow="0"
             >
-              <span id="hud-progress-bar" class="hud-meter__fill hud-meter__fill--progress" style="width: 64%"></span>
+              <span id="hud-progress-bar" class="hud-meter__fill hud-meter__fill--progress" style="width: 0%"></span>
+            </div>
+            <div id="hud-seam-track" class="hud-seam-track" aria-label="Target Seam Order">
+              <!-- Populated dynamically per chamber -->
             </div>
           </div>
         </div>

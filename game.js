@@ -44,14 +44,19 @@
       id: 1,
       code: '01',
       name: 'Basalt Vault',
+      patternName: 'Twin Crest Seam',
       difficulty: 'Calm',
       threadMax: 220,
       timeLimitSec: 90,
       unlocked: true,
       origin: { x: 640, y: 585 },
       bobbins: [
-        { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'ANY' },
-        { id: 'b2', label: 'East Spool', x: 860, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'ANY' },
+        { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'East Spool', x: 860, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'West Spool' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'East Spool' },
       ],
       pillars: [
         { x: 640, y: 365, r: 34 },
@@ -62,6 +67,7 @@
       id: 2,
       code: '02',
       name: 'Magma Loom',
+      patternName: 'Serpent Weave',
       difficulty: 'Steady',
       threadMax: 260,
       timeLimitSec: 105,
@@ -71,6 +77,11 @@
         { id: 'b1', label: 'North Post', x: 450, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
         { id: 'b2', label: 'Mid Post', x: 725, y: 445, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
         { id: 'b3', label: 'Crown Post', x: 1000, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'North Post' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'Mid Post' },
+        { bobbinId: 'b3', dir: 'CW', wraps: 1, label: 'Crown Post' },
       ],
       pillars: [
         { x: 585, y: 360, r: 30 },
@@ -82,6 +93,7 @@
       id: 3,
       code: '03',
       name: 'Obsidian Spire',
+      patternName: 'Caldera Crown',
       difficulty: 'Focused',
       threadMax: 290,
       timeLimitSec: 110,
@@ -91,6 +103,11 @@
         { id: 'b1', label: 'Left Spire', x: 380, y: 305, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
         { id: 'b2', label: 'Apex Spire', x: 640, y: 225, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
         { id: 'b3', label: 'Right Spire', x: 900, y: 305, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CCW', wraps: 1, label: 'Left Spire' },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'Apex Spire' },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 1, label: 'Right Spire' },
       ],
       pillars: [
         { x: 495, y: 440, r: 32 },
@@ -104,6 +121,7 @@
       id: 4,
       code: '04',
       name: 'Ember Conduit',
+      patternName: 'Cross Conduit',
       difficulty: 'Intense',
       threadMax: 340,
       timeLimitSec: 125,
@@ -114,6 +132,12 @@
         { id: 'b2', label: 'Lower Gate', x: 430, y: 515, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
         { id: 'b3', label: 'High Core', x: 850, y: 225, coreR: 27, collarR: 47, requiredWraps: 2, dir: 'CCW' },
         { id: 'b4', label: 'Low Core', x: 850, y: 515, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'Upper Gate' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'Lower Gate' },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'High Core' },
+        { bobbinId: 'b4', dir: 'CW', wraps: 1, label: 'Low Core' },
       ],
       pillars: [
         { x: 640, y: 370, r: 36 },
@@ -128,6 +152,7 @@
       id: 5,
       code: '05',
       name: 'Caldera Crucible',
+      patternName: 'Triad Seal',
       difficulty: 'Sealed',
       threadMax: 360,
       timeLimitSec: 125,
@@ -137,6 +162,11 @@
         { id: 'b1', label: 'West Anvil', x: 350, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
         { id: 'b2', label: 'East Anvil', x: 930, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
         { id: 'b3', label: 'Heart Loom', x: 640, y: 540, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CW', wraps: 2, label: 'West Anvil' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 2, label: 'East Anvil' },
+        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'Heart Loom' },
       ],
       pillars: [
         { x: 495, y: 315, r: 30 },
@@ -151,6 +181,7 @@
       id: 6,
       code: '06',
       name: 'Core Nexus',
+      patternName: 'Obsidian Diamond',
       difficulty: 'Sealed',
       threadMax: 420,
       timeLimitSec: 135,
@@ -161,6 +192,12 @@
         { id: 'b2', label: 'NE Node', x: 960, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
         { id: 'b3', label: 'SE Node', x: 960, y: 525, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
         { id: 'b4', label: 'SW Node', x: 320, y: 525, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'NW Node' },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'NE Node' },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'SE Node' },
+        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'SW Node' },
       ],
       pillars: [
         { x: 480, y: 375, r: 30 },
@@ -562,7 +599,14 @@
       this._snagActive = false;
       this._ventHazardActive = false;
       this._wrongDirectionActive = false;
+      this._outOfOrderActive = false;
       this._completionFlash = 0;
+      this.seamState = {
+        steps: [],
+        activeStepIndex: 0,
+        completedCount: 0,
+        incorrectSections: [],
+      };
 
       this._boundPointerDown = (e) => this._onPointerDown(e);
       this._boundPointerMove = (e) => this._onPointerMove(e);
@@ -590,8 +634,9 @@
       this.pointer = { active: false, id: null, x: this.tip.x, y: this.tip.y };
       this.anchors = [{ x: this.origin.x, y: this.origin.y, bobbinId: null, angle: 0, side: 0 }];
 
-      this.bobbins = chamber.bobbins.map((b) => ({
+      this.bobbins = chamber.bobbins.map((b, index) => ({
         ...b,
+        orderNumber: index + 1,
         wrapR: b.coreR + 1.5,
         hitR: b.coreR + 0.6,
         wrappedRadians: 0,
@@ -599,8 +644,23 @@
         validWraps: 0,
         completed: false,
         invalidReverse: false,
+        outOfOrder: false,
+        isCurrentTarget: index === 0,
         glowPulse: 0,
       }));
+
+      this.seamState = {
+        steps: (chamber.pattern || []).map((step, idx) => ({
+          ...step,
+          index: idx,
+          status: idx === 0 ? 'active' : 'pending',
+          progress: 0,
+          error: null,
+        })),
+        activeStepIndex: 0,
+        completedCount: 0,
+        incorrectSections: [],
+      };
 
       this.pillars = chamber.pillars.map((p) => ({ ...p }));
       this.vents = chamber.vents.map((v) => ({ ...v }));
@@ -613,9 +673,14 @@
       this.elapsedSec = 0;
       this.progress = 0;
       this._lastCompletedCount = 0;
+      this._outOfOrderActive = false;
       this._completionFlash = 0;
 
-      this._setFeedback('Drag to guide the shuttle and wrap each basalt bobbin', 'neutral', 0);
+      const firstStep = this.seamState.steps[0];
+      const startMsg = firstStep
+        ? `Seam 01: Wind ${firstStep.wraps}x ${firstStep.dir} around ${firstStep.label}`
+        : 'Drag to guide the shuttle and wrap each basalt bobbin';
+      this._setFeedback(startMsg, 'neutral', 0);
       this._emitTelemetry();
     }
 
@@ -680,6 +745,7 @@
       ctx.scale(this.stage.scale, this.stage.scale);
 
       this._drawChamberBounds(ctx);
+      this._drawSeamBlueprint(ctx);
       this._drawMagmaVents(ctx);
       this._drawBasaltPillars(ctx);
       this._drawOriginSpool(ctx);
@@ -948,6 +1014,49 @@
       }
     }
 
+    _extractWrapRuns() {
+      const runs = [];
+      let current = null;
+
+      for (let i = 1; i < this.anchors.length; i += 1) {
+        const a = this.anchors[i];
+        const prev = this.anchors[i - 1];
+        if (!a.bobbinId) {
+          current = null;
+          continue;
+        }
+
+        if (!current || current.bobbinId !== a.bobbinId) {
+          current = {
+            bobbinId: a.bobbinId,
+            lockedRadians: 0,
+            visualRadians: 0,
+          };
+          runs.push(current);
+        }
+
+        if (prev.bobbinId === a.bobbinId) {
+          const delta = MathUtil.angleDiff(prev.angle, a.angle);
+          current.lockedRadians += delta;
+          current.visualRadians += delta;
+        }
+      }
+
+      const last = this.anchors[this.anchors.length - 1];
+      if (last && last.bobbinId && current && current.bobbinId === last.bobbinId) {
+        const activeBobbin = this._getBobbin(last.bobbinId);
+        if (activeBobbin) {
+          const tipAngle = Math.atan2(this.tip.y - activeBobbin.y, this.tip.x - activeBobbin.x);
+          const partial = MathUtil.angleDiff(last.angle, tipAngle);
+          if (partial * last.side > 0) {
+            current.visualRadians += MathUtil.clamp(partial, -PEG_STEP * 1.8, PEG_STEP * 1.8);
+          }
+        }
+      }
+
+      return runs;
+    }
+
     _recomputeLengthAndWraps() {
       let totalLen = 0;
       for (let i = 1; i < this.anchors.length; i += 1) {
@@ -960,87 +1069,171 @@
       totalLen += Math.hypot(this.tip.x - last.x, this.tip.y - last.y);
       this.threadUsedPx = totalLen;
 
-      // Reset wrap totals (locked pegs determine completion; live partial smooths visual arc)
+      // Reset per-bobbin wrap totals
       for (let i = 0; i < this.bobbins.length; i += 1) {
-        this.bobbins[i].wrappedRadians = 0;
-        this.bobbins[i].visualRadians = 0;
+        const b = this.bobbins[i];
+        b.wrappedRadians = 0;
+        b.visualRadians = 0;
+        b.validWraps = 0;
+        b.invalidReverse = false;
+        b.outOfOrder = false;
+        b.isCurrentTarget = false;
       }
 
-      for (let i = 1; i < this.anchors.length; i += 1) {
-        const a = this.anchors[i];
-        const prev = this.anchors[i - 1];
-        if (a.bobbinId && prev.bobbinId === a.bobbinId) {
-          const b = this._getBobbin(a.bobbinId);
-          if (b) {
-            const delta = MathUtil.angleDiff(prev.angle, a.angle);
-            b.wrappedRadians += delta;
-            b.visualRadians += delta;
-          }
+      const runs = this._extractWrapRuns();
+
+      // Accumulate raw wrap visuals per bobbin
+      for (let i = 0; i < runs.length; i += 1) {
+        const b = this._getBobbin(runs[i].bobbinId);
+        if (b) {
+          b.wrappedRadians += runs[i].lockedRadians;
+          b.visualRadians += runs[i].visualRadians;
         }
       }
 
-      // Smooth sub-peg arc contribution from live tip
-      if (last.bobbinId) {
-        const activeBobbin = this._getBobbin(last.bobbinId);
-        if (activeBobbin) {
-          const tipAngle = Math.atan2(this.tip.y - activeBobbin.y, this.tip.x - activeBobbin.x);
-          const partial = MathUtil.angleDiff(last.angle, tipAngle);
-          if (partial * last.side > 0) {
-            activeBobbin.visualRadians += MathUtil.clamp(partial, -PEG_STEP * 1.8, PEG_STEP * 1.8);
+      this._validateSeamPattern(runs);
+    }
+
+    _validateSeamPattern(runs) {
+      const steps = this.seamState.steps;
+      const incorrectSections = [];
+      this._wrongDirectionActive = false;
+      this._outOfOrderActive = false;
+
+      // Reset step states
+      for (let i = 0; i < steps.length; i += 1) {
+        steps[i]._wasCompleted = steps[i].status === 'completed';
+        steps[i].status = 'pending';
+        steps[i].progress = 0;
+        steps[i].error = null;
+      }
+
+      let stepIdx = 0;
+
+      for (let i = 0; i < runs.length; i += 1) {
+        const run = runs[i];
+        const lockedTurns = run.lockedRadians / (Math.PI * 2);
+        const visualTurns = run.visualRadians / (Math.PI * 2);
+        const absVisualTurns = Math.abs(visualTurns);
+
+        if (stepIdx >= steps.length) {
+          if (absVisualTurns >= 0.25) {
+            const extraBobbin = this._getBobbin(run.bobbinId);
+            if (extraBobbin) extraBobbin.outOfOrder = true;
+            this._outOfOrderActive = true;
+            incorrectSections.push({
+              bobbinId: run.bobbinId,
+              reason: 'extra-wrap',
+              stepIndex: steps.length - 1,
+            });
           }
+          continue;
         }
+
+        const expected = steps[stepIdx];
+        const b = this._getBobbin(run.bobbinId);
+
+        // Ignore tiny incidental grazes (< 0.14 turns) unless it's the active target bobbin
+        if (absVisualTurns < 0.14 && run.bobbinId !== expected.bobbinId) {
+          continue;
+        }
+
+        if (run.bobbinId === expected.bobbinId) {
+          let validLocked = 0;
+          let validVisual = 0;
+          let wrongDir = false;
+
+          if (expected.dir === 'CW') {
+            validLocked = Math.max(0, lockedTurns);
+            validVisual = Math.max(0, visualTurns);
+            wrongDir = visualTurns < -0.14;
+          } else if (expected.dir === 'CCW') {
+            validLocked = Math.max(0, -lockedTurns);
+            validVisual = Math.max(0, -visualTurns);
+            wrongDir = visualTurns > 0.14;
+          } else {
+            validLocked = Math.abs(lockedTurns);
+            validVisual = Math.abs(visualTurns);
+          }
+
+          if (wrongDir) {
+            if (b) b.invalidReverse = true;
+            this._wrongDirectionActive = true;
+            expected.status = 'incorrect';
+            expected.error = 'wrong-dir';
+            incorrectSections.push({
+              bobbinId: run.bobbinId,
+              reason: 'wrong-dir',
+              stepIndex: stepIdx,
+            });
+          } else if (validLocked >= expected.wraps - 0.1) {
+            expected.status = 'completed';
+            expected.progress = 1;
+            if (b) {
+              b.validWraps = Math.max(expected.wraps, validVisual);
+              b.completed = true;
+            }
+            if (!expected._wasCompleted) {
+              this._completionFlash = 1;
+              if (b) this._spawnSparks(b.x, b.y, 18, '#ffd485');
+              const nextStep = steps[stepIdx + 1];
+              if (nextStep) {
+                this._setFeedback(
+                  `Seam 0${stepIdx + 1} locked! Next: ${nextStep.label} (${nextStep.wraps}x ${nextStep.dir})`,
+                  'valid',
+                  2.8
+                );
+              } else {
+                this._setFeedback(`Final seam locked!`, 'valid', 2.0);
+              }
+            }
+            stepIdx += 1;
+          } else {
+            expected.status = 'active';
+            expected.progress = MathUtil.clamp(validVisual / expected.wraps, 0, 1);
+            if (b) {
+              b.validWraps = validVisual;
+              b.completed = false;
+            }
+          }
+        } else {
+          // Wound around a different bobbin out of order
+          if (b) b.outOfOrder = true;
+          this._outOfOrderActive = true;
+          incorrectSections.push({
+            bobbinId: run.bobbinId,
+            reason: 'out-of-order',
+            stepIndex: stepIdx,
+          });
+        }
+      }
+
+      // Mark active target step if pattern isn't finished yet
+      if (stepIdx < steps.length && steps[stepIdx].status === 'pending') {
+        steps[stepIdx].status = 'active';
+      }
+
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        const stepForBobbin = steps.find((s) => s.bobbinId === b.id);
+        b.completed = Boolean(stepForBobbin && stepForBobbin.status === 'completed');
+        b.isCurrentTarget = Boolean(
+          stepIdx < steps.length && steps[stepIdx].bobbinId === b.id
+        );
       }
 
       let progressSum = 0;
       let completedCount = 0;
-      this._wrongDirectionActive = false;
-
-      for (let i = 0; i < this.bobbins.length; i += 1) {
-        const b = this.bobbins[i];
-        const lockedTurns = b.wrappedRadians / (Math.PI * 2);
-        const visualTurns = b.visualRadians / (Math.PI * 2);
-
-        let validLocked = 0;
-        let validVisual = 0;
-        b.invalidReverse = false;
-
-        if (b.dir === 'CW') {
-          validLocked = Math.max(0, lockedTurns);
-          validVisual = Math.max(0, visualTurns);
-          if (visualTurns < -0.14) {
-            b.invalidReverse = true;
-            this._wrongDirectionActive = true;
-          }
-        } else if (b.dir === 'CCW') {
-          validLocked = Math.max(0, -lockedTurns);
-          validVisual = Math.max(0, -visualTurns);
-          if (visualTurns > 0.14) {
-            b.invalidReverse = true;
-            this._wrongDirectionActive = true;
-          }
-        } else {
-          validLocked = Math.abs(lockedTurns);
-          validVisual = Math.abs(visualTurns);
-        }
-
-        const wasDone = b.completed;
-        b.completed = validLocked >= b.requiredWraps - 0.1;
-        b.validWraps = b.completed ? Math.max(b.requiredWraps, validVisual) : validVisual;
-
-        if (b.completed) {
-          completedCount += 1;
-          if (!wasDone) {
-            this._completionFlash = 1;
-            this._spawnSparks(b.x, b.y, 18, '#ffd485');
-            this._setFeedback(`Valid wrap! ${b.label} energized`, 'valid', 2.4);
-          }
-        }
-
-        progressSum += MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1);
+      for (let i = 0; i < steps.length; i += 1) {
+        progressSum += steps[i].progress;
+        if (steps[i].status === 'completed') completedCount += 1;
       }
 
+      this.seamState.activeStepIndex = stepIdx;
+      this.seamState.completedCount = completedCount;
+      this.seamState.incorrectSections = incorrectSections;
       this._lastCompletedCount = completedCount;
-      this.progress = this.bobbins.length > 0 ? progressSum / this.bobbins.length : 0;
+      this.progress = steps.length > 0 ? progressSum / steps.length : 0;
     }
 
     _checkVentHazards() {
@@ -1083,6 +1276,7 @@
       if (this._ventHazardActive) rate += 0.62;
       if (this._snagActive) rate += 0.44;
       if (this._wrongDirectionActive) rate += 0.34;
+      if (this._outOfOrderActive) rate += 0.28;
 
       if (rate > 0) {
         this.tension = MathUtil.clamp(this.tension + rate * dt, baseline, 1);
@@ -1101,10 +1295,21 @@
     }
 
     _evaluateFeedback() {
+      const activeStep = this.seamState.steps[this.seamState.activeStepIndex];
       if (this._ventHazardActive) {
         this._setFeedback('Magma vent contact — pull thread clear!', 'danger', 0.4);
-      } else if (this._wrongDirectionActive) {
-        this._setFeedback('Wrong wind direction — reverse to unwind', 'warn', 0.4);
+      } else if (this._outOfOrderActive && activeStep) {
+        this._setFeedback(
+          `Wrong seam order — unwind & wrap Seam 0${activeStep.index + 1} (${activeStep.label}) first`,
+          'danger',
+          0.5
+        );
+      } else if (this._wrongDirectionActive && activeStep) {
+        this._setFeedback(
+          `Wrong direction on Seam 0${activeStep.index + 1} — wind ${activeStep.dir}`,
+          'warn',
+          0.4
+        );
       } else if (this._snagActive) {
         this._setFeedback('Thread snagged on basalt pillar — tension rising', 'warn', 0.4);
       } else if (this.threadMaxPx - this.threadUsedPx < this.threadMaxPx * 0.14) {
@@ -1120,9 +1325,15 @@
 
     _checkOutcome() {
       const remainingM = Math.max(0, (this.threadMaxPx - this.threadUsedPx) / PIXELS_PER_METER);
-      const allDone = this.bobbins.length > 0 && this._lastCompletedCount === this.bobbins.length;
+      const steps = this.seamState.steps;
+      const patternComplete =
+        steps.length > 0 &&
+        this.seamState.completedCount === steps.length &&
+        this.seamState.incorrectSections.length === 0 &&
+        !this._ventHazardActive &&
+        !this._snagActive;
 
-      if (allDone && this.tension < 1 && remainingM > 0) {
+      if (patternComplete && this.tension < 1 && remainingM > 0) {
         this.active = false;
         this.paused = true;
         this.pointer.active = false;
@@ -1143,7 +1354,7 @@
           ? 'Magma vent heat severed the filament.'
           : 'Thread tension exceeded breaking point.';
       } else if (remainingM <= 0.2) {
-        failReason = 'Spool exhausted before the obsidian lattice could lock.';
+        failReason = 'Spool exhausted before the seam pattern could lock.';
       } else if (this.timeRemaining <= 0) {
         failReason = 'Chamber timer expired before stabilization.';
       }
@@ -1177,6 +1388,7 @@
         timeRemainingSec: this.timeRemaining,
         feedbackText: this.feedback.text,
         feedbackTone: this.feedback.tone,
+        seamState: this.seamState,
       });
     }
 
