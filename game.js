@@ -314,7 +314,7 @@
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (typeof this.onResize === 'function') {
-        this.onResize(this.width, this.height);
+        this.onResize(this.width, this.height, this.dpr);
       }
     }
 
@@ -338,33 +338,112 @@
   }
 
   /**
-   * Renders the subterranean volcanic atmosphere behind the playable chamber.
+   * Offscreen sprite factory for zero-allocation per-frame glow & fog rendering.
+   */
+  const SpriteCache = {
+    createRadialGlow(size, stops) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return canvas;
+
+      const half = size * 0.5;
+      const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+      for (let i = 0; i < stops.length; i += 1) {
+        grad.addColorStop(stops[i][0], stops[i][1]);
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      return canvas;
+    },
+
+    createFogSprite(width, height) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return canvas;
+
+      const puffs = [
+        { x: 0.28, y: 0.54, rx: 0.24, ry: 0.34, color: 'rgba(42, 34, 48, 0.45)' },
+        { x: 0.52, y: 0.46, rx: 0.30, ry: 0.40, color: 'rgba(54, 40, 56, 0.42)' },
+        { x: 0.72, y: 0.56, rx: 0.24, ry: 0.32, color: 'rgba(38, 30, 44, 0.40)' },
+        { x: 0.50, y: 0.62, rx: 0.28, ry: 0.26, color: 'rgba(130, 52, 26, 0.16)' },
+      ];
+
+      for (let i = 0; i < puffs.length; i += 1) {
+        const p = puffs[i];
+        ctx.save();
+        ctx.translate(p.x * width, p.y * height);
+        ctx.scale(1, p.ry / p.rx);
+        const r = p.rx * width;
+        const grad = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+        grad.addColorStop(0, p.color);
+        grad.addColorStop(1, 'rgba(20, 16, 24, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return canvas;
+    },
+  };
+
+  /**
+   * Renders the volcanic lava tube environment with cached basalt walls,
+   * glowing lava cracks, crusting vents, animated lighting, and drifting fog.
    */
   class AmbientBackdrop {
     constructor(settings) {
       this.settings = settings;
       this.width = LOGICAL_WIDTH;
       this.height = LOGICAL_HEIGHT;
+      this.dpr = 1;
       this.time = 0;
+
       this.embers = [];
+      this.fogBanks = [];
       this.basaltColumns = [];
-      this.fissures = [];
+      this.crackPaths = [];
+      this.glowNodes = [];
+      this.ambientVents = [];
+
+      // Offscreen static layer & reusable sprites for smooth 60fps rendering
+      this._staticCanvas = document.createElement('canvas');
+      this._staticCtx = this._staticCanvas.getContext('2d');
+      this._staticDirty = true;
+
+      this._lavaOrbSprite = SpriteCache.createRadialGlow(128, [
+        [0, 'rgba(255, 132, 48, 0.48)'],
+        [0.45, 'rgba(214, 58, 18, 0.20)'],
+        [1, 'rgba(17, 15, 20, 0)'],
+      ]);
+      this._fogSprite = SpriteCache.createFogSprite(256, 128);
 
       this._rebuildGeometry();
+      this._initFogBanks();
       this._syncEmberPool();
     }
 
-    setDimensions(width, height) {
+    setDimensions(width, height, dpr = 1) {
       this.width = width;
       this.height = height;
+      this.dpr = dpr;
       this._rebuildGeometry();
+      this._staticDirty = true;
     }
 
     applySettings(nextSettings) {
       const densityChanged = this.settings.emberDensity !== nextSettings.emberDensity;
+      const glowChanged = this.settings.lavaGlow !== nextSettings.lavaGlow;
       this.settings = { ...nextSettings };
       if (densityChanged) {
         this._syncEmberPool();
+      }
+      if (glowChanged) {
+        this._staticDirty = true;
       }
     }
 
@@ -381,40 +460,106 @@
           this._resetEmber(ember, false);
         }
       }
+
+      for (let i = 0; i < this.fogBanks.length; i += 1) {
+        const fog = this.fogBanks[i];
+        fog.x += fog.speed * step;
+        if (fog.speed > 0 && fog.x > 1.25) fog.x = -0.35;
+        if (fog.speed < 0 && fog.x < -0.35) fog.x = 1.25;
+      }
     }
 
     render(ctx) {
       const w = this.width;
       const h = this.height;
 
-      this._drawCavernBackground(ctx, w, h);
-      this._drawBasaltColumns(ctx, w, h);
-      this._drawLoomLattice(ctx, w, h);
-      this._drawMagmaFissures(ctx, w, h);
+      if (this._staticDirty) {
+        this._bakeStaticTubeLayer();
+        this._staticDirty = false;
+      }
+
+      // 1. Blit pre-rendered basalt tube walls, ceiling, floor & base cracks
+      ctx.drawImage(this._staticCanvas, 0, 0, w, h);
+
+      // 2. Animated lava lighting & crack pulse
+      if (this.settings.lavaGlow) {
+        this._drawAnimatedLavaLighting(ctx, w, h);
+      }
+
+      // 3. Recessed perimeter vents with crusting basalt plates
+      this._drawAmbientVents(ctx, w, h);
+
+      // 4. Subtle drifting underground fog (kept light over center playfield)
+      this._drawDriftingFog(ctx, w, h);
+
+      // 5. Rising volcanic embers
       this._drawEmbers(ctx, w, h);
     }
 
     _rebuildGeometry() {
       this.basaltColumns = [
-        { x: 0.02, width: 0.065, height: 0.68, layer: 'far' },
-        { x: 0.11, width: 0.05, height: 0.52, layer: 'near' },
-        { x: 0.84, width: 0.055, height: 0.56, layer: 'near' },
-        { x: 0.915, width: 0.07, height: 0.72, layer: 'far' },
+        { x: 0.015, width: 0.055, height: 0.72, layer: 'far' },
+        { x: 0.075, width: 0.045, height: 0.50, layer: 'near' },
+        { x: 0.88, width: 0.045, height: 0.52, layer: 'near' },
+        { x: 0.93, width: 0.055, height: 0.74, layer: 'far' },
       ];
 
-      this.fissures = [
+      this.crackPaths = [
+        // Left basalt wall fissures
         [
-          { x: 0.05, y: 0.94 },
-          { x: 0.19, y: 0.89 },
-          { x: 0.31, y: 0.92 },
-          { x: 0.43, y: 0.88 },
+          { x: 0.015, y: 0.24 },
+          { x: 0.042, y: 0.34 },
+          { x: 0.028, y: 0.48 },
+          { x: 0.052, y: 0.62 },
+          { x: 0.035, y: 0.80 },
+        ],
+        // Right basalt wall fissures
+        [
+          { x: 0.985, y: 0.22 },
+          { x: 0.955, y: 0.36 },
+          { x: 0.972, y: 0.50 },
+          { x: 0.948, y: 0.66 },
+          { x: 0.966, y: 0.84 },
+        ],
+        // Lower floor magma cracks
+        [
+          { x: 0.04, y: 0.94 },
+          { x: 0.16, y: 0.91 },
+          { x: 0.27, y: 0.94 },
+          { x: 0.39, y: 0.90 },
         ],
         [
-          { x: 0.57, y: 0.89 },
-          { x: 0.69, y: 0.92 },
-          { x: 0.81, y: 0.88 },
-          { x: 0.95, y: 0.93 },
+          { x: 0.61, y: 0.91 },
+          { x: 0.73, y: 0.94 },
+          { x: 0.84, y: 0.90 },
+          { x: 0.96, y: 0.94 },
         ],
+      ];
+
+      this.glowNodes = [
+        { x: 0.04, y: 0.55, r: 0.18, phase: 0.2, speed: 1.2 },
+        { x: 0.96, y: 0.56, r: 0.18, phase: 1.8, speed: 1.1 },
+        { x: 0.24, y: 0.96, r: 0.24, phase: 0.9, speed: 1.4 },
+        { x: 0.76, y: 0.96, r: 0.24, phase: 2.5, speed: 1.3 },
+        { x: 0.50, y: 1.01, r: 0.36, phase: 0.0, speed: 0.9 },
+      ];
+
+      this.ambientVents = [
+        { x: 0.085, y: 0.925, rx: 24, ry: 9, phase: 0.4 },
+        { x: 0.29, y: 0.938, rx: 28, ry: 10, phase: 1.9 },
+        { x: 0.71, y: 0.938, rx: 28, ry: 10, phase: 3.1 },
+        { x: 0.915, y: 0.925, rx: 24, ry: 9, phase: 4.5 },
+      ];
+    }
+
+    _initFogBanks() {
+      this.fogBanks = [
+        { x: 0.10, y: 0.86, w: 0.42, h: 0.20, speed: 0.012, alpha: 0.11, phase: 0.0 },
+        { x: 0.55, y: 0.88, w: 0.46, h: 0.22, speed: -0.010, alpha: 0.10, phase: 1.7 },
+        { x: 0.85, y: 0.84, w: 0.38, h: 0.18, speed: 0.008, alpha: 0.09, phase: 3.1 },
+        { x: 0.20, y: 0.11, w: 0.44, h: 0.18, speed: -0.007, alpha: 0.07, phase: 2.2 },
+        { x: 0.72, y: 0.12, w: 0.42, h: 0.17, speed: 0.009, alpha: 0.07, phase: 4.1 },
+        { x: 0.46, y: 0.54, w: 0.52, h: 0.24, speed: 0.006, alpha: 0.04, phase: 0.8 },
       ];
     }
 
@@ -433,35 +578,35 @@
     _resetEmber(ember, scatterY) {
       ember.x = Math.random();
       ember.y = scatterY ? Math.random() : 1.03 + Math.random() * 0.08;
-      ember.radius = 1.0 + Math.random() * 2.0;
+      ember.radius = 1.0 + Math.random() * 1.9;
       ember.speedY = 0.03 + Math.random() * 0.055;
       ember.swayFreq = 0.8 + Math.random() * 1.4;
       ember.swayAmp = 0.008 + Math.random() * 0.014;
       ember.phase = Math.random() * Math.PI * 2;
-      ember.alpha = 0.28 + Math.random() * 0.48;
+      ember.alpha = 0.28 + Math.random() * 0.46;
       ember.color = THEME.emberColors[Math.floor(Math.random() * THEME.emberColors.length)];
     }
 
-    _drawCavernBackground(ctx, w, h) {
+    _bakeStaticTubeLayer() {
+      const w = this.width;
+      const h = this.height;
+      const dpr = this.dpr;
+      const ctx = this._staticCtx;
+      if (!ctx) return;
+
+      this._staticCanvas.width = Math.max(1, Math.round(w * dpr));
+      this._staticCanvas.height = Math.max(1, Math.round(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 1. Deep lava tube gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, THEME.basaltTop);
-      bg.addColorStop(0.58, THEME.basaltMid);
-      bg.addColorStop(1, THEME.basaltLow);
+      bg.addColorStop(0, '#08070b');
+      bg.addColorStop(0.54, '#131018');
+      bg.addColorStop(1, '#1b1318');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      if (this.settings.lavaGlow) {
-        const pulse = 0.85 + Math.sin(this.time * 1.1) * 0.15;
-        const glow = ctx.createRadialGradient(w * 0.5, h * 1.02, w * 0.04, w * 0.5, h * 0.96, w * 0.55);
-        glow.addColorStop(0, `rgba(255, 112, 36, ${0.22 * pulse})`);
-        glow.addColorStop(0.45, `rgba(176, 42, 14, ${0.11 * pulse})`);
-        glow.addColorStop(1, 'rgba(17, 15, 20, 0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, w, h);
-      }
-    }
-
-    _drawBasaltColumns(ctx, w, h) {
+      // 2. Distant basalt pillars
       for (let i = 0; i < this.basaltColumns.length; i += 1) {
         const col = this.basaltColumns[i];
         const x = col.x * w;
@@ -469,7 +614,7 @@
         const ch = col.height * h;
         const topY = h - ch;
 
-        ctx.fillStyle = col.layer === 'near' ? THEME.pillarNear : THEME.pillarFar;
+        ctx.fillStyle = col.layer === 'near' ? '#19141e' : '#110e16';
         ctx.beginPath();
         ctx.moveTo(x, h);
         ctx.lineTo(x + cw * 0.08, topY + ch * 0.06);
@@ -480,7 +625,7 @@
         ctx.fill();
 
         if (col.layer === 'near') {
-          ctx.strokeStyle = THEME.pillarEdge;
+          ctx.strokeStyle = 'rgba(255, 134, 62, 0.12)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(x + cw * 0.52, topY);
@@ -488,14 +633,12 @@
           ctx.stroke();
         }
       }
-    }
 
-    _drawLoomLattice(ctx, w, h) {
+      // 3. Subtle underground loom lattice (kept low-contrast so gameplay thread pops)
       ctx.save();
       ctx.strokeStyle = THEME.loomGrid;
       ctx.lineWidth = 1;
       const spacing = Math.max(46, Math.round(w / 22));
-
       for (let x = spacing; x < w; x += spacing) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -509,29 +652,204 @@
         ctx.stroke();
       }
       ctx.restore();
+
+      // 4. Sculpted Basalt Lava Tube Walls (left, right, ceiling arch, floor shelf)
+      this._bakeTubeWalls(ctx, w, h);
+
+      // 5. Base crack grooves etched into basalt walls & floor
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < this.crackPaths.length; i += 1) {
+        const pts = this.crackPaths[i];
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * w, pts[0].y * h);
+        for (let j = 1; j < pts.length; j += 1) {
+          ctx.lineTo(pts[j].x * w, pts[j].y * h);
+        }
+        ctx.strokeStyle = '#09070b';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.strokeStyle = this.settings.lavaGlow
+          ? 'rgba(176, 42, 14, 0.55)'
+          : 'rgba(110, 32, 16, 0.35)';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
-    _drawMagmaFissures(ctx, w, h) {
+    _bakeTubeWalls(ctx, w, h) {
       ctx.save();
-      const pulse = this.settings.lavaGlow ? 0.72 + Math.sin(this.time * 1.6) * 0.28 : 0.32;
+      ctx.fillStyle = '#0c0a10';
+      ctx.strokeStyle = 'rgba(255, 134, 62, 0.14)';
+      ctx.lineWidth = 1.2;
 
-      for (let i = 0; i < this.fissures.length; i += 1) {
-        const points = this.fissures[i];
+      // Left basalt wall
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w * 0.048, 0);
+      ctx.lineTo(w * 0.036, h * 0.18);
+      ctx.lineTo(w * 0.056, h * 0.34);
+      ctx.lineTo(w * 0.034, h * 0.52);
+      ctx.lineTo(w * 0.052, h * 0.72);
+      ctx.lineTo(w * 0.038, h * 0.88);
+      ctx.lineTo(w * 0.064, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Right basalt wall
+      ctx.beginPath();
+      ctx.moveTo(w, 0);
+      ctx.lineTo(w * 0.952, 0);
+      ctx.lineTo(w * 0.964, h * 0.19);
+      ctx.lineTo(w * 0.944, h * 0.36);
+      ctx.lineTo(w * 0.966, h * 0.54);
+      ctx.lineTo(w * 0.948, h * 0.74);
+      ctx.lineTo(w * 0.962, h * 0.89);
+      ctx.lineTo(w * 0.936, h);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Upper lava tube ceiling stalactite ridge
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, h * 0.065);
+      ctx.lineTo(w * 0.84, h * 0.035);
+      ctx.lineTo(w * 0.76, h * 0.072);
+      ctx.lineTo(w * 0.62, h * 0.028);
+      ctx.lineTo(w * 0.50, h * 0.058);
+      ctx.lineTo(w * 0.36, h * 0.026);
+      ctx.lineTo(w * 0.22, h * 0.070);
+      ctx.lineTo(w * 0.12, h * 0.034);
+      ctx.lineTo(0, h * 0.062);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lower basalt floor shelf
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      ctx.lineTo(0, h * 0.905);
+      ctx.lineTo(w * 0.14, h * 0.888);
+      ctx.lineTo(w * 0.28, h * 0.912);
+      ctx.lineTo(w * 0.44, h * 0.892);
+      ctx.lineTo(w * 0.56, h * 0.894);
+      ctx.lineTo(w * 0.72, h * 0.912);
+      ctx.lineTo(w * 0.86, h * 0.888);
+      ctx.lineTo(w, h * 0.905);
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 134, 62, 0.18)';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    _drawAnimatedLavaLighting(ctx, w, h) {
+      ctx.save();
+      const baseDim = Math.max(w, h);
+
+      for (let i = 0; i < this.glowNodes.length; i += 1) {
+        const g = this.glowNodes[i];
+        const pulse = 0.62 + Math.sin(this.time * g.speed + g.phase) * 0.32;
+        const size = g.r * baseDim * 2;
+        ctx.globalAlpha = pulse * 0.65;
+        ctx.drawImage(
+          this._lavaOrbSprite,
+          g.x * w - size * 0.5,
+          g.y * h - size * 0.5,
+          size,
+          size
+        );
+      }
+
+      // Pulsing molten cores inside wall & floor cracks
+      const crackPulse = 0.58 + Math.sin(this.time * 1.7) * 0.34;
+      ctx.globalAlpha = crackPulse;
+      ctx.strokeStyle = '#ffd485';
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      for (let i = 0; i < this.crackPaths.length; i += 1) {
+        const pts = this.crackPaths[i];
         ctx.beginPath();
-        ctx.moveTo(points[0].x * w, points[0].y * h);
-        for (let j = 1; j < points.length; j += 1) {
-          ctx.lineTo(points[j].x * w, points[j].y * h);
+        ctx.moveTo(pts[0].x * w, pts[0].y * h);
+        for (let j = 1; j < pts.length; j += 1) {
+          ctx.lineTo(pts[j].x * w, pts[j].y * h);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawAmbientVents(ctx, w, h) {
+      ctx.save();
+      for (let i = 0; i < this.ambientVents.length; i += 1) {
+        const v = this.ambientVents[i];
+        const vx = v.x * w;
+        const vy = v.y * h;
+        const pulse = 0.72 + Math.sin(this.time * 2.2 + v.phase) * 0.28;
+
+        if (this.settings.lavaGlow) {
+          ctx.globalAlpha = 0.5 * pulse;
+          const orbW = v.rx * 4.4;
+          const orbH = v.ry * 6.2;
+          ctx.drawImage(this._lavaOrbSprite, vx - orbW * 0.5, vy - orbH * 0.55, orbW, orbH);
         }
 
-        ctx.strokeStyle = `rgba(255, 87, 26, ${0.38 * pulse})`;
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
+        // Glowing vent crater
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = this.settings.lavaGlow
+          ? `rgba(255, 118, 36, ${0.75 * pulse})`
+          : 'rgba(176, 54, 22, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(vx, vy, v.rx, v.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crusting basalt plates drifting/heaving across the molten vent surface
+        const heave = Math.sin(this.time * 1.5 + v.phase) * 2.2;
+        ctx.fillStyle = '#151218';
+        ctx.strokeStyle = 'rgba(255, 158, 72, 0.42)';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(vx - v.rx * 0.75, vy);
+        ctx.lineTo(vx - v.rx * 0.22 + heave * 0.4, vy - v.ry * 0.62);
+        ctx.lineTo(vx + v.rx * 0.08 + heave * 0.4, vy + v.ry * 0.35);
+        ctx.lineTo(vx - v.rx * 0.45, vy + v.ry * 0.65);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
 
-        ctx.strokeStyle = `rgba(255, 212, 133, ${0.78 * pulse})`;
-        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(vx + v.rx * 0.16 - heave * 0.4, vy - v.ry * 0.55);
+        ctx.lineTo(vx + v.rx * 0.78, vy - v.ry * 0.08);
+        ctx.lineTo(vx + v.rx * 0.52, vy + v.ry * 0.62);
+        ctx.lineTo(vx + v.rx * 0.10 - heave * 0.4, vy + v.ry * 0.38);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _drawDriftingFog(ctx, w, h) {
+      ctx.save();
+      for (let i = 0; i < this.fogBanks.length; i += 1) {
+        const f = this.fogBanks[i];
+        const breathe = 0.8 + Math.sin(this.time * 0.7 + f.phase) * 0.2;
+        ctx.globalAlpha = f.alpha * breathe;
+        const fw = f.w * w;
+        const fh = f.h * h;
+        ctx.drawImage(this._fogSprite, f.x * w - fw * 0.5, f.y * h - fh * 0.5, fw, fh);
       }
       ctx.restore();
     }
@@ -615,6 +933,23 @@
       this._boundPointerDown = (e) => this._onPointerDown(e);
       this._boundPointerMove = (e) => this._onPointerMove(e);
       this._boundPointerUp = (e) => this._onPointerUp(e);
+
+      // Cached glow sprites for smooth zero-allocation rendering
+      this._glowGold = SpriteCache.createRadialGlow(128, [
+        [0, 'rgba(255, 212, 133, 0.48)'],
+        [0.5, 'rgba(255, 162, 66, 0.16)'],
+        [1, 'rgba(0, 0, 0, 0)'],
+      ]);
+      this._glowAmber = SpriteCache.createRadialGlow(128, [
+        [0, 'rgba(255, 138, 48, 0.45)'],
+        [0.55, 'rgba(214, 62, 18, 0.16)'],
+        [1, 'rgba(0, 0, 0, 0)'],
+      ]);
+      this._glowCrimson = SpriteCache.createRadialGlow(128, [
+        [0, 'rgba(255, 62, 34, 0.56)'],
+        [0.55, 'rgba(180, 24, 14, 0.22)'],
+        [1, 'rgba(0, 0, 0, 0)'],
+      ]);
     }
 
     init() {
@@ -1539,30 +1874,53 @@
     _drawMagmaVents(ctx) {
       for (let i = 0; i < this.vents.length; i += 1) {
         const v = this.vents[i];
-        const pulse = 0.8 + Math.sin(this.time * 4 + i) * 0.2;
+        const pulse = 0.78 + Math.sin(this.time * 3.8 + i * 1.4) * 0.22;
+        const crustShift = Math.sin(this.time * 1.9 + i * 2.1) * 2.1;
 
         ctx.save();
-        const aura = ctx.createRadialGradient(v.x, v.y, v.r * 0.2, v.x, v.y, v.r * 1.9);
-        aura.addColorStop(0, `rgba(255, 72, 28, ${0.52 * pulse})`);
-        aura.addColorStop(0.6, `rgba(199, 32, 14, ${0.22 * pulse})`);
-        aura.addColorStop(1, 'rgba(199, 32, 14, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(v.x, v.y, v.r * 1.9, 0, Math.PI * 2);
-        ctx.fill();
+        const auraSize = v.r * 4.0;
+        ctx.globalAlpha = 0.65 * pulse;
+        ctx.drawImage(
+          this._glowCrimson,
+          v.x - auraSize * 0.5,
+          v.y - auraSize * 0.5,
+          auraSize,
+          auraSize
+        );
 
-        ctx.fillStyle = '#230b08';
+        // Glowing vent crater & hazard boundary rim
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = `rgba(255, 112, 36, ${0.72 * pulse})`;
         ctx.strokeStyle = '#ff5724';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.arc(v.x, v.y, v.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = `rgba(255, 148, 54, ${0.75 * pulse})`;
+        // Crusting basalt plates drifting over the molten vent mouth
+        ctx.fillStyle = '#1b1214';
+        ctx.strokeStyle = 'rgba(255, 168, 92, 0.5)';
+        ctx.lineWidth = 1;
+
         ctx.beginPath();
-        ctx.arc(v.x, v.y, v.r * 0.44, 0, Math.PI * 2);
+        ctx.moveTo(v.x - v.r * 0.78, v.y - v.r * 0.12);
+        ctx.lineTo(v.x - v.r * 0.12 + crustShift, v.y - v.r * 0.74);
+        ctx.lineTo(v.x + v.r * 0.16 + crustShift, v.y - v.r * 0.18);
+        ctx.lineTo(v.x - v.r * 0.42, v.y + v.r * 0.34);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(v.x + v.r * 0.14 - crustShift, v.y + v.r * 0.08);
+        ctx.lineTo(v.x + v.r * 0.78, v.y - v.r * 0.16);
+        ctx.lineTo(v.x + v.r * 0.54, v.y + v.r * 0.68);
+        ctx.lineTo(v.x - v.r * 0.14 - crustShift, v.y + v.r * 0.74);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
         ctx.restore();
       }
     }
@@ -1727,22 +2085,23 @@
 
         ctx.save();
 
-        // Radiant aura
-        const auraColor = hasError
-          ? 'rgba(224, 52, 34, 0.42)'
+        // Radiant aura via cached sprite
+        const auraSprite = hasError
+          ? this._glowCrimson
           : b.completed
-          ? 'rgba(255, 208, 112, 0.36)'
+          ? this._glowGold
+          : this._glowAmber;
+        const auraAlpha = hasError
+          ? 0.82
+          : b.completed
+          ? 0.8
           : b.isCurrentTarget
-          ? `rgba(255, 162, 66, ${0.26 + Math.sin(this.time * 4) * 0.08})`
-          : `rgba(255, 134, 54, ${0.12 + b.glowPulse * 0.2})`;
-
-        const aura = ctx.createRadialGradient(b.x, b.y, b.coreR * 0.4, b.x, b.y, b.collarR + 24);
-        aura.addColorStop(0, auraColor);
-        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.collarR + 24, 0, Math.PI * 2);
-        ctx.fill();
+          ? 0.56 + Math.sin(this.time * 4) * 0.16
+          : 0.28 + b.glowPulse * 0.45;
+        const auraSize = (b.collarR + 24) * 2;
+        ctx.globalAlpha = auraAlpha;
+        ctx.drawImage(auraSprite, b.x - auraSize * 0.5, b.y - auraSize * 0.5, auraSize, auraSize);
+        ctx.globalAlpha = 1;
 
         // Active target pulsing ring
         if (b.isCurrentTarget && !b.completed && !hasError) {
@@ -2496,8 +2855,8 @@
 
       this.backdrop = new AmbientBackdrop(this.ui.settings);
 
-      this.stage = new CanvasStage(canvas, frame, (width, height) => {
-        this.backdrop.setDimensions(width, height);
+      this.stage = new CanvasStage(canvas, frame, (width, height, dpr) => {
+        this.backdrop.setDimensions(width, height, dpr);
         this.ui.updateResolution(width, height);
       });
 
