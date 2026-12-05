@@ -334,39 +334,42 @@
       id: 9,
       code: '09',
       name: 'Obsidian Gauntlet',
-      patternName: 'Five-Spool Chain',
-      objective: 'Link all 5 gauntlet spools in sequence under 72% peak tension.',
+      patternName: 'Gauntlet Return',
+      objective: 'Link all 5 gauntlet spools then lace back across the ridge (72% max tension).',
+      instructions: 'Complete the 5-spool Gauntlet Advance (01–05), then return across Crest Node & Lower Forge (06–07)!',
       fx: 'gauntlet-surge',
       difficulty: 'Severe',
-      threadMax: 465,
-      timeLimitSec: 135,
+      threadMax: 495,
+      timeLimitSec: 145,
       maxTensionPct: 72,
       tensionScale: 1.42,
       unlocked: false,
-      fog: { label: 'Abyssal Mist', count: 6, speed: 74, maxOpacity: 0.80, maxOcclusion: 0.92, rx: 228, ry: 154 },
+      fog: { label: 'Abyssal Mist', count: 6, speed: 74, maxOpacity: 0.80, maxOcclusion: 0.91, rx: 226, ry: 152 },
       origin: { x: 165, y: 555 },
       bobbins: [
-        { id: 'b1', label: 'First Anchor', x: 325, y: 260, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
-        { id: 'b2', label: 'Lower Forge', x: 530, y: 485, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b3', label: 'Crest Node', x: 685, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b4', label: 'Sump Node', x: 885, y: 485, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b5', label: 'Tail Spire', x: 1070, y: 255, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b1', label: 'First Anchor', x: 320, y: 245, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'Lower Forge', x: 525, y: 495, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b3', label: 'Crest Node', x: 685, y: 220, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b4', label: 'Sump Node', x: 895, y: 495, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b5', label: 'Tail Spire', x: 1085, y: 250, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'First Anchor' },
-        { bobbinId: 'b2', dir: 'CCW', wraps: 2, label: 'Lower Forge' },
-        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'Crest Node' },
-        { bobbinId: 'b4', dir: 'CCW', wraps: 2, label: 'Sump Node' },
-        { bobbinId: 'b5', dir: 'CW', wraps: 1, label: 'Tail Spire' },
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'First Anchor', group: 1 },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 2, label: 'Lower Forge', group: 1 },
+        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'Crest Node', group: 1 },
+        { bobbinId: 'b4', dir: 'CCW', wraps: 2, label: 'Sump Node', group: 1 },
+        { bobbinId: 'b5', dir: 'CW', wraps: 1, label: 'Tail Spire', group: 1 },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 1, label: 'Crest Node', group: 2 },
+        { bobbinId: 'b2', dir: 'CW', wraps: 1, label: 'Lower Forge', group: 2 },
       ],
       pillars: [
         { x: 425, y: 370, r: 28 },
-        { x: 785, y: 355, r: 28 },
-        { x: 980, y: 370, r: 28 },
+        { x: 790, y: 355, r: 28 },
+        { x: 985, y: 370, r: 28 },
       ],
       vents: [
-        { x: 530, y: 245, r: 22 },
-        { x: 685, y: 485, r: 22 },
+        { x: 525, y: 235, r: 22 },
+        { x: 685, y: 495, r: 22 },
       ],
     },
     {
@@ -374,39 +377,41 @@
       code: '10',
       name: 'Core Nexus',
       patternName: 'Core Singularity',
-      objective: 'Master all 5 Nexus coils amidst Caldera Shroud fog (70% max tension).',
+      objective: 'Seal the Outer Nexus Ring then lock the Core Heart amidst Caldera Shroud fog (70% max tension).',
+      instructions: 'Final Trial: Double-wrap all 4 outer nodes (01–04), thread the vent corridor into Core Heart (05), and seal at SW Nexus (06).',
       fx: 'nexus-core',
       difficulty: 'Apex',
-      threadMax: 500,
-      timeLimitSec: 145,
+      threadMax: 495,
+      timeLimitSec: 155,
       maxTensionPct: 70,
       tensionScale: 1.45,
       unlocked: false,
-      fog: { label: 'Caldera Shroud', count: 6, speed: 78, maxOpacity: 0.84, maxOcclusion: 0.94, rx: 232, ry: 156 },
+      fog: { label: 'Caldera Shroud', count: 6, speed: 76, maxOpacity: 0.82, maxOcclusion: 0.93, rx: 230, ry: 155 },
       origin: { x: 640, y: 595 },
       bobbins: [
-        { id: 'b1', label: 'SW Nexus', x: 310, y: 465, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b2', label: 'NW Nexus', x: 345, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b3', label: 'NE Nexus', x: 935, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b4', label: 'SE Nexus', x: 970, y: 465, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b1', label: 'SW Nexus', x: 305, y: 470, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b2', label: 'NW Nexus', x: 345, y: 220, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'NE Nexus', x: 935, y: 220, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'SE Nexus', x: 975, y: 470, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
         { id: 'b5', label: 'Core Heart', x: 640, y: 355, coreR: 27, collarR: 47, requiredWraps: 2, dir: 'CCW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'SW Nexus' },
-        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'NW Nexus' },
-        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'NE Nexus' },
-        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'SE Nexus' },
-        { bobbinId: 'b5', dir: 'CCW', wraps: 2, label: 'Core Heart' },
+        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'SW Nexus', group: 1 },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'NW Nexus', group: 1 },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'NE Nexus', group: 1 },
+        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'SE Nexus', group: 1 },
+        { bobbinId: 'b5', dir: 'CCW', wraps: 2, label: 'Core Heart', group: 2 },
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'SW Nexus', group: 2 },
       ],
       pillars: [
         { x: 485, y: 355, r: 28 },
         { x: 795, y: 355, r: 28 },
       ],
       vents: [
-        { x: 490, y: 215, r: 22 },
-        { x: 790, y: 215, r: 22 },
-        { x: 490, y: 495, r: 22 },
-        { x: 790, y: 495, r: 22 },
+        { x: 490, y: 255, r: 22 },
+        { x: 790, y: 255, r: 22 },
+        { x: 490, y: 455, r: 22 },
+        { x: 790, y: 455, r: 22 },
       ],
     },
   ];
@@ -1194,6 +1199,13 @@
       this._spoolExhaustedTimer = 0;
       this._overTensionTimer = 0;
       this._completionFlash = 0;
+      this._finale = {
+        active: false,
+        timer: 0,
+        duration: 2.2,
+        summary: null,
+        burstAccum: 0,
+      };
       this.seamState = {
         steps: [],
         activeStepIndex: 0,
@@ -1301,6 +1313,13 @@
       this._spoolExhaustedTimer = 0;
       this._overTensionTimer = 0;
       this._completionFlash = 0;
+      this._finale = {
+        active: false,
+        timer: 0,
+        duration: this.reducedMotion ? 0.9 : 2.2,
+        summary: null,
+        burstAccum: 0,
+      };
 
       const firstStep = this.seamState.steps[0];
       const dirText = firstStep && firstStep.dir !== 'ANY' ? ` ${firstStep.dir}` : '';
@@ -1327,11 +1346,18 @@
       this.paused = true;
       this.pointer.active = false;
       this.pointer.id = null;
+      this._finale.active = false;
     }
 
     update(dt) {
       this.time += dt;
       this._updateSparks(dt);
+
+      if (this._finale.active) {
+        this._updateFinale(dt);
+        return;
+      }
+
       this._updateChamberFog(dt);
 
       if (!this.active || this.paused) return;
@@ -1393,6 +1419,9 @@
       this._drawChamberFog(ctx);
       this._drawThread(ctx);
       this._drawShuttle(ctx);
+      if (this._finale.active) {
+        this._drawFinaleAnimation(ctx);
+      }
       this._drawSparks(ctx);
 
       ctx.restore();
@@ -2156,17 +2185,25 @@
         !this._snagActive;
 
       if (patternComplete && this.tension < this.maxTension && remainingM > 0) {
+        const summary = {
+          chamber: this.chamber,
+          elapsedSec: this.elapsedSec,
+          threadLeftM: Math.round(remainingM),
+          peakTensionPct: Math.round(this.peakTension * 100),
+          progressPct: 100,
+        };
+
         this.active = false;
-        this.paused = true;
         this.pointer.active = false;
+
+        if (this.chamber.id === CHAMBERS.length) {
+          this._startFinale(summary);
+          return;
+        }
+
+        this.paused = true;
         if (typeof this.callbacks.onVictory === 'function') {
-          this.callbacks.onVictory({
-            chamber: this.chamber,
-            elapsedSec: this.elapsedSec,
-            threadLeftM: Math.round(remainingM),
-            peakTensionPct: Math.round(this.peakTension * 100),
-            progressPct: 100,
-          });
+          this.callbacks.onVictory(summary);
         }
         return;
       }
@@ -2891,6 +2928,97 @@
       ctx.restore();
     }
 
+    _startFinale(summary) {
+      this._finale = {
+        active: true,
+        timer: 0,
+        duration: this.reducedMotion ? 0.9 : 2.2,
+        summary,
+        burstAccum: 0,
+      };
+      this._completionFlash = 1;
+      this._setFeedback('CORE NEXUS STABILIZED — Volcanic Threadworks Mastered!', 'valid', 3.0);
+      this._emitTelemetry();
+
+      // Immediate celebratory spark burst from all 5 nexus bobbins
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        this._spawnSparks(this.bobbins[i].x, this.bobbins[i].y, 20, '#ffd485');
+      }
+    }
+
+    _updateFinale(dt) {
+      this._finale.timer += dt;
+      this._finale.burstAccum += dt;
+
+      // Disperse ash-fog cleanly during finale
+      for (let i = 0; i < this.chamberFog.length; i += 1) {
+        this.chamberFog[i].opacity = Math.max(0, this.chamberFog[i].opacity - dt * 0.55);
+      }
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        this.bobbins[i].fogOcclusion = Math.max(0, this.bobbins[i].fogOcclusion - dt * 1.8);
+      }
+
+      if (!this.reducedMotion && this._finale.burstAccum >= 0.22) {
+        this._finale.burstAccum = 0;
+        const idx = Math.floor(Math.random() * this.bobbins.length);
+        const target = this.bobbins[idx] || { x: 640, y: 355 };
+        this._spawnSparks(target.x, target.y, 10, '#ffd485');
+        this._spawnSparks(640, 355, 8, '#ff9436');
+      }
+
+      if (this._finale.timer >= this._finale.duration) {
+        const finalSummary = this._finale.summary;
+        this._finale.active = false;
+        this.paused = true;
+        if (typeof this.callbacks.onVictory === 'function' && finalSummary) {
+          this.callbacks.onVictory(finalSummary);
+        }
+      }
+    }
+
+    _drawFinaleAnimation(ctx) {
+      const p = MathUtil.clamp(this._finale.timer / Math.max(0.1, this._finale.duration), 0, 1);
+      const cx = 640;
+      const cy = 355;
+
+      ctx.save();
+
+      // Radiant golden nexus beams linking Core Heart to all outer bobbins
+      const beamAlpha = Math.sin(p * Math.PI) * 0.55;
+      ctx.strokeStyle = `rgba(255, 212, 133, ${beamAlpha})`;
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        if (b.x === cx && b.y === cy) continue;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // Expanding golden singularity shockwave rings
+      for (let r = 0; r < 2; r += 1) {
+        const localP = MathUtil.clamp(p * 1.25 - r * 0.22, 0, 1);
+        if (localP <= 0 || localP >= 1) continue;
+        const radius = 36 + localP * 560;
+        ctx.strokeStyle = `rgba(255, 212, 133, ${(1 - localP) * 0.65})`;
+        ctx.lineWidth = 3.2 - localP * 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Center Nexus Stabilized crest banner
+      const textAlpha = MathUtil.clamp(Math.sin(p * Math.PI) * 1.3, 0, 1);
+      ctx.globalAlpha = textAlpha;
+      ctx.font = '700 22px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd485';
+      ctx.fillText('CORE NEXUS STABILIZED', cx, 152);
+
+      ctx.restore();
+    }
+
     _drawSparks(ctx) {
       ctx.save();
       for (let i = 0; i < this.sparks.length; i += 1) {
@@ -2957,6 +3085,8 @@
         hudStatusText: document.getElementById('hud-status-text'),
         hudResolution: document.getElementById('hud-resolution'),
         pauseLevelSubtitle: document.getElementById('pause-level-subtitle'),
+        screenVictory: document.getElementById('screen-victory'),
+        victoryHeading: document.getElementById('victory-heading'),
         victoryRating: document.getElementById('victory-rating'),
         victorySubtitle: document.getElementById('victory-subtitle'),
         victoryUnlockBanner: document.getElementById('victory-unlock-banner'),
@@ -3187,6 +3317,13 @@
           ? 'Clean Forging · Lattice Stabilized'
           : 'Steady Seam · Lattice Stabilized';
 
+      const isFinalChamber = summary.chamber.id === CHAMBERS.length;
+      if (this.els.screenVictory) {
+        this.els.screenVictory.classList.toggle('is-grand-finale', isFinalChamber);
+      }
+      if (this.els.victoryHeading) {
+        this.els.victoryHeading.textContent = isFinalChamber ? 'Caldera Mastered' : 'Victory';
+      }
       if (this.els.victoryRating) {
         this.els.victoryRating.textContent = rating;
       }
@@ -3197,8 +3334,8 @@
         if (outcome.unlockedChamber) {
           this.els.victoryUnlockBanner.textContent = `Unlocked: ${outcome.unlockedChamber.code} · ${outcome.unlockedChamber.name}`;
           this.els.victoryUnlockBanner.hidden = false;
-        } else if (summary.chamber.id === CHAMBERS.length && outcome.isFirstClear) {
-          this.els.victoryUnlockBanner.textContent = 'All 10 Chambers Mastered!';
+        } else if (isFinalChamber) {
+          this.els.victoryUnlockBanner.textContent = 'All 10 Chambers Mastered · Grand Finale Complete!';
           this.els.victoryUnlockBanner.hidden = false;
         } else if (outcome.isNewBest && !outcome.isFirstClear) {
           this.els.victoryUnlockBanner.textContent = 'New Personal Best Time!';
