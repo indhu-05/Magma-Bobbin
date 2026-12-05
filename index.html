@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Volcanic Threadworks</title>
+  <link rel="icon" type="image/svg+xml" href="assets/emblem.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="game.js" defer></script>
+</head>
+<body data-state="menu">
+  <div id="app-shell" class="app-shell">
+    <!-- =========================================================
+         GAME STAGE AREA: Responsive 2D HTML5 Canvas Viewport
+         ========================================================= -->
+    <main id="stage-area" class="stage-area" aria-label="Game Viewport">
+      <div id="canvas-frame" class="canvas-frame">
+        <canvas
+          id="game-canvas"
+          class="game-canvas"
+          aria-label="Volcanic Threadworks 2D Canvas"
+        ></canvas>
+        <div class="stage-vignette" aria-hidden="true"></div>
+      </div>
+    </main>
+
+    <!-- =========================================================
+         GAME HUD AREA: Dedicated Telemetry & Status Region
+         ========================================================= -->
+    <header id="hud-area" class="hud-area" aria-label="Game HUD" aria-hidden="true">
+      <div class="hud-row hud-row--top">
+        <div class="hud-cluster hud-cluster--left">
+          <div class="hud-card hud-card--accent">
+            <span class="hud-label">Chamber</span>
+            <span id="hud-chamber" class="hud-value">01 &middot; Basalt Vault</span>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">Core Heat</span>
+            <div class="hud-meter" role="progressbar" aria-label="Core Heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
+              <span id="hud-heat-bar" class="hud-meter__fill" style="width: 42%"></span>
+            </div>
+            <span id="hud-heat-value" class="hud-value hud-value--mono">42%</span>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-cluster--center">
+          <div class="hud-emblem-pill">
+            <img src="assets/emblem.svg" alt="" class="hud-emblem-pill__icon" />
+            <span class="hud-emblem-pill__title">Volcanic Threadworks</span>
+            <span class="hud-badge">Stage Ready</span>
+          </div>
+        </div>
+
+        <div class="hud-cluster hud-cluster--right">
+          <div class="hud-card">
+            <span class="hud-label">Spool Tension</span>
+            <span id="hud-tension" class="hud-value hud-value--mono">0.00 kN</span>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">Woven Yield</span>
+            <span id="hud-score" class="hud-value hud-value--mono">0000</span>
+          </div>
+          <button
+            id="btn-open-pause"
+            type="button"
+            class="hud-button"
+            data-action="pause"
+            aria-label="Open Pause Menu"
+          >
+            Menu
+          </button>
+        </div>
+      </div>
+
+      <div class="hud-row hud-row--bottom">
+        <div class="hud-status-strip">
+          <span class="hud-status-dot" aria-hidden="true"></span>
+          <span id="hud-status-text" class="hud-status-text">
+            Ambient chamber active &mdash; gameplay systems not yet engaged
+          </span>
+        </div>
+        <div class="hud-viewport-meta">
+          <span id="hud-resolution" class="hud-value hud-value--mono">1280 &times; 720</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         GAME MENUS AREA: Dedicated Overlay Screens
+         ========================================================= -->
+    <section id="menu-area" class="menu-area" aria-label="Game Menus">
+      <!-- Title Screen -->
+      <div id="screen-title" class="menu-panel menu-panel--title is-active" data-screen="title" role="dialog" aria-labelledby="title-heading">
+        <div class="menu-panel__frame">
+          <div class="brand-crest">
+            <img src="assets/emblem.svg" alt="Volcanic Threadworks Emblem" class="brand-crest__icon" />
+            <span class="brand-crest__kicker">Subterranean Forge &amp; Loom</span>
+          </div>
+
+          <h1 id="title-heading" class="menu-title">Volcanic Threadworks</h1>
+          <p class="menu-subtitle">
+            Spin molten filaments across obsidian vaults beneath the caldera.
+          </p>
+
+          <div class="menu-divider" aria-hidden="true">
+            <span class="menu-divider__line"></span>
+            <span class="menu-divider__gem"></span>
+            <span class="menu-divider__line"></span>
+          </div>
+
+          <nav class="menu-actions" aria-label="Main Menu">
+            <button type="button" class="btn btn--primary" data-action="enter-stage">
+              <span>Inspect Chamber</span>
+              <span class="btn__hint">HUD &amp; Canvas</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-screen-target="settings">
+              <span>Forge Settings</span>
+              <span class="btn__hint">Atmosphere &amp; Display</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-screen-target="codex">
+              <span>Architecture Notes</span>
+              <span class="btn__hint">System Shell</span>
+            </button>
+          </nav>
+
+          <footer class="menu-footer">
+            <span class="menu-footer__tag">Build Shell v0.1</span>
+            <span class="menu-footer__sep" aria-hidden="true">&bull;</span>
+            <span class="menu-footer__note">Core mechanics pending</span>
+          </footer>
+        </div>
+      </div>
+
+      <!-- Settings Screen -->
+      <div id="screen-settings" class="menu-panel" data-screen="settings" role="dialog" aria-labelledby="settings-heading" hidden>
+        <div class="menu-panel__frame">
+          <header class="menu-header">
+            <span class="brand-crest__kicker">Chamber Calibration</span>
+            <h2 id="settings-heading" class="menu-heading">Forge Settings</h2>
+          </header>
+
+          <div class="settings-list">
+            <label class="setting-row" for="opt-ember-density">
+              <div class="setting-row__info">
+                <span class="setting-row__title">Ember Density</span>
+                <span class="setting-row__desc">Controls ambient volcanic sparks drifting across the cavern.</span>
+              </div>
+              <select id="opt-ember-density" class="setting-select" data-setting="emberDensity">
+                <option value="low">Low</option>
+                <option value="medium" selected>Balanced</option>
+                <option value="high">Rich</option>
+              </select>
+            </label>
+
+            <label class="setting-row" for="opt-lava-glow">
+              <div class="setting-row__info">
+                <span class="setting-row__title">Magma Fissure Glow</span>
+                <span class="setting-row__desc">Adjusts subsurface lava vein pulse intensity.</span>
+              </div>
+              <input id="opt-lava-glow" type="checkbox" class="setting-toggle" data-setting="lavaGlow" checked />
+            </label>
+
+            <label class="setting-row" for="opt-reduced-motion">
+              <div class="setting-row__info">
+                <span class="setting-row__title">Calm Motion</span>
+                <span class="setting-row__desc">Slows canvas drift and disables UI micro-animations.</span>
+              </div>
+              <input id="opt-reduced-motion" type="checkbox" class="setting-toggle" data-setting="reducedMotion" />
+            </label>
+          </div>
+
+          <div class="menu-actions menu-actions--inline">
+            <button type="button" class="btn btn--primary" data-action="back">
+              <span>Return</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Architecture / System Shell Notes -->
+      <div id="screen-codex" class="menu-panel" data-screen="codex" role="dialog" aria-labelledby="codex-heading" hidden>
+        <div class="menu-panel__frame">
+          <header class="menu-header">
+            <span class="brand-crest__kicker">Initial Foundation</span>
+            <h2 id="codex-heading" class="menu-heading">Architecture Notes</h2>
+          </header>
+
+          <div class="codex-grid">
+            <article class="codex-card">
+              <h3 class="codex-card__title">Responsive Stage</h3>
+              <p class="codex-card__body">
+                HiDPI-aware 2D Canvas scaled cleanly to the viewport with locked single-screen framing.
+              </p>
+            </article>
+            <article class="codex-card">
+              <h3 class="codex-card__title">Separated Layers</h3>
+              <p class="codex-card__body">
+                Dedicated DOM containers isolate HUD telemetry, interactive menus, and the Canvas surface.
+              </p>
+            </article>
+            <article class="codex-card">
+              <h3 class="codex-card__title">Modular Engine</h3>
+              <p class="codex-card__body">
+                Decoupled Theme, Stage, AmbientBackdrop, UIManager, and App lifecycle modules.
+              </p>
+            </article>
+          </div>
+
+          <div class="menu-actions menu-actions--inline">
+            <button type="button" class="btn btn--primary" data-action="back">
+              <span>Return</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause / Chamber Menu -->
+      <div id="screen-pause" class="menu-panel" data-screen="pause" role="dialog" aria-labelledby="pause-heading" hidden>
+        <div class="menu-panel__frame">
+          <header class="menu-header">
+            <span class="brand-crest__kicker">Chamber Suspended</span>
+            <h2 id="pause-heading" class="menu-heading">Forge Paused</h2>
+          </header>
+
+          <nav class="menu-actions" aria-label="Pause Menu">
+            <button type="button" class="btn btn--primary" data-action="resume">
+              <span>Resume Chamber</span>
+              <span class="btn__hint">Esc</span>
+            </button>
+            <button type="button" class="btn btn--secondary" data-screen-target="settings">
+              <span>Forge Settings</span>
+            </button>
+            <button type="button" class="btn btn--ghost" data-action="exit-to-title">
+              <span>Return to Title</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>
