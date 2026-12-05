@@ -37,7 +37,8 @@
   });
 
   /**
-   * Chamber definitions driving Level Selection, Core Gameplay, and Overlays.
+   * 10 playable subterranean chambers with progressive patterns, objectives,
+   * thread budgets, tension ceilings, and drifting fog intensities.
    */
   const CHAMBERS = [
     {
@@ -45,11 +46,13 @@
       code: '01',
       name: 'Basalt Vault',
       patternName: 'Twin Crest Seam',
+      objective: 'Wind 2 bobbins in Twin Crest order (CW then CCW).',
       difficulty: 'Calm',
-      threadMax: 220,
-      timeLimitSec: 90,
+      threadMax: 230,
+      timeLimitSec: 95,
+      maxTensionPct: 100,
       unlocked: true,
-      fog: { label: 'Light Mist', count: 2, speed: 34, maxOpacity: 0.24, maxOcclusion: 0.36, rx: 165, ry: 112 },
+      fog: { label: 'Light Mist', count: 2, speed: 32, maxOpacity: 0.24, maxOcclusion: 0.35, rx: 165, ry: 112 },
       origin: { x: 640, y: 585 },
       bobbins: [
         { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
@@ -69,11 +72,13 @@
       code: '02',
       name: 'Magma Loom',
       patternName: 'Serpent Weave',
+      objective: 'Weave a 3-bobbin S-curve cleanly past two basalt pillars.',
       difficulty: 'Steady',
-      threadMax: 260,
+      threadMax: 270,
       timeLimitSec: 105,
-      unlocked: true,
-      fog: { label: 'Drifting Fog', count: 3, speed: 44, maxOpacity: 0.44, maxOcclusion: 0.62, rx: 190, ry: 128 },
+      maxTensionPct: 100,
+      unlocked: false,
+      fog: { label: 'Drifting Fog', count: 3, speed: 42, maxOpacity: 0.42, maxOcclusion: 0.60, rx: 188, ry: 126 },
       origin: { x: 210, y: 560 },
       bobbins: [
         { id: 'b1', label: 'North Post', x: 450, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
@@ -96,11 +101,13 @@
       code: '03',
       name: 'Obsidian Spire',
       patternName: 'Caldera Crown',
+      objective: 'Double-wrap the Apex Spire while avoiding the magma vent (95% max tension).',
       difficulty: 'Focused',
-      threadMax: 290,
+      threadMax: 300,
       timeLimitSec: 110,
-      unlocked: true,
-      fog: { label: 'Dense Plumes', count: 4, speed: 52, maxOpacity: 0.58, maxOcclusion: 0.78, rx: 205, ry: 138 },
+      maxTensionPct: 95,
+      unlocked: false,
+      fog: { label: 'Dense Plumes', count: 4, speed: 50, maxOpacity: 0.52, maxOcclusion: 0.72, rx: 200, ry: 135 },
       origin: { x: 640, y: 595 },
       bobbins: [
         { id: 'b1', label: 'Left Spire', x: 380, y: 305, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
@@ -125,11 +132,13 @@
       code: '04',
       name: 'Ember Conduit',
       patternName: 'Cross Conduit',
+      objective: 'Thread 4 conduit gates around twin vents under a 92% tension cap.',
       difficulty: 'Intense',
-      threadMax: 340,
+      threadMax: 350,
       timeLimitSec: 125,
-      unlocked: true,
-      fog: { label: 'Heavy Ash-Fog', count: 5, speed: 62, maxOpacity: 0.70, maxOcclusion: 0.88, rx: 215, ry: 146 },
+      maxTensionPct: 92,
+      unlocked: false,
+      fog: { label: 'Heavy Ash-Fog', count: 4, speed: 56, maxOpacity: 0.60, maxOcclusion: 0.80, rx: 210, ry: 142 },
       origin: { x: 180, y: 375 },
       bobbins: [
         { id: 'b1', label: 'Upper Gate', x: 430, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
@@ -157,16 +166,18 @@
       code: '05',
       name: 'Caldera Crucible',
       patternName: 'Triad Seal',
-      difficulty: 'Sealed',
-      threadMax: 360,
+      objective: 'Double-coil all 3 crucible anvils under a 90% tension ceiling.',
+      difficulty: 'Crucible',
+      threadMax: 375,
       timeLimitSec: 125,
+      maxTensionPct: 90,
       unlocked: false,
-      fog: { label: 'Thick Veil', count: 5, speed: 68, maxOpacity: 0.76, maxOcclusion: 0.92, rx: 220, ry: 150 },
-      origin: { x: 640, y: 180 },
+      fog: { label: 'Thick Veil', count: 5, speed: 60, maxOpacity: 0.66, maxOcclusion: 0.84, rx: 215, ry: 146 },
+      origin: { x: 640, y: 175 },
       bobbins: [
         { id: 'b1', label: 'West Anvil', x: 350, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
         { id: 'b2', label: 'East Anvil', x: 930, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b3', label: 'Heart Loom', x: 640, y: 540, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'Heart Loom', x: 640, y: 545, coreR: 28, collarR: 48, requiredWraps: 2, dir: 'CW' },
       ],
       pattern: [
         { bobbinId: 'b1', dir: 'CW', wraps: 2, label: 'West Anvil' },
@@ -185,36 +196,248 @@
     {
       id: 6,
       code: '06',
-      name: 'Core Nexus',
-      patternName: 'Obsidian Diamond',
-      difficulty: 'Sealed',
-      threadMax: 420,
-      timeLimitSec: 135,
+      name: 'Basalt Archway',
+      patternName: 'Archway Lock',
+      objective: 'Bridge the 4-node archway past staggered pillars (88% max tension).',
+      difficulty: 'Tempest',
+      threadMax: 365,
+      timeLimitSec: 120,
+      maxTensionPct: 88,
       unlocked: false,
-      fog: { label: 'Caldera Shroud', count: 6, speed: 74, maxOpacity: 0.82, maxOcclusion: 0.94, rx: 230, ry: 155 },
-      origin: { x: 640, y: 375 },
+      fog: { label: 'Thick Veil', count: 5, speed: 64, maxOpacity: 0.70, maxOcclusion: 0.86, rx: 218, ry: 148 },
+      origin: { x: 185, y: 555 },
       bobbins: [
-        { id: 'b1', label: 'NW Node', x: 320, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b2', label: 'NE Node', x: 960, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
-        { id: 'b3', label: 'SE Node', x: 960, y: 525, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
-        { id: 'b4', label: 'SW Node', x: 320, y: 525, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b1', label: 'West Pier', x: 360, y: 260, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b2', label: 'Left Keystone', x: 585, y: 210, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'Right Keystone', x: 815, y: 210, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'East Pier', x: 1030, y: 475, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
       ],
       pattern: [
-        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'NW Node' },
-        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'NE Node' },
-        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'SE Node' },
-        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'SW Node' },
+        { bobbinId: 'b1', dir: 'CCW', wraps: 1, label: 'West Pier' },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'Left Keystone' },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'Right Keystone' },
+        { bobbinId: 'b4', dir: 'CW', wraps: 1, label: 'East Pier' },
       ],
       pillars: [
-        { x: 480, y: 375, r: 30 },
-        { x: 800, y: 375, r: 30 },
+        { x: 475, y: 405, r: 32 },
+        { x: 720, y: 395, r: 32 },
+        { x: 925, y: 330, r: 28 },
       ],
       vents: [
-        { x: 640, y: 220, r: 26 },
-        { x: 640, y: 530, r: 26 },
+        { x: 600, y: 515, r: 25 },
+        { x: 830, y: 515, r: 25 },
+      ],
+    },
+    {
+      id: 7,
+      code: '07',
+      name: 'Magma Hourglass',
+      patternName: 'Hourglass Knot',
+      objective: 'Cross the narrow hourglass neck while keeping tension below 86%.',
+      difficulty: 'Peril',
+      threadMax: 385,
+      timeLimitSec: 120,
+      maxTensionPct: 86,
+      unlocked: false,
+      fog: { label: 'Ash Surge', count: 5, speed: 68, maxOpacity: 0.74, maxOcclusion: 0.88, rx: 220, ry: 150 },
+      origin: { x: 640, y: 595 },
+      bobbins: [
+        { id: 'b1', label: 'SW Basin', x: 410, y: 485, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b2', label: 'SE Basin', x: 870, y: 485, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+        { id: 'b3', label: 'NW Basin', x: 410, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b4', label: 'NE Basin', x: 870, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CW', wraps: 2, label: 'SW Basin' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 1, label: 'SE Basin' },
+        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'NW Basin' },
+        { bobbinId: 'b4', dir: 'CCW', wraps: 1, label: 'NE Basin' },
+      ],
+      pillars: [
+        { x: 540, y: 355, r: 30 },
+        { x: 740, y: 355, r: 30 },
+      ],
+      vents: [
+        { x: 640, y: 230, r: 24 },
+        { x: 640, y: 485, r: 24 },
+      ],
+    },
+    {
+      id: 8,
+      code: '08',
+      name: 'Venturi Braid',
+      patternName: 'Venturi Braid',
+      objective: 'Double-wrap 4 spools between twin vent corridors (84% max tension).',
+      difficulty: 'Volatile',
+      threadMax: 420,
+      timeLimitSec: 130,
+      maxTensionPct: 84,
+      unlocked: false,
+      fog: { label: 'Caldera Fog', count: 6, speed: 70, maxOpacity: 0.78, maxOcclusion: 0.90, rx: 224, ry: 152 },
+      origin: { x: 175, y: 375 },
+      bobbins: [
+        { id: 'b1', label: 'Entry Spool', x: 395, y: 235, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b2', label: 'South Valve', x: 640, y: 495, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'North Valve', x: 640, y: 215, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'Exit Spool', x: 965, y: 375, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'Entry Spool' },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'South Valve' },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'North Valve' },
+        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'Exit Spool' },
+      ],
+      pillars: [
+        { x: 515, y: 355, r: 28 },
+        { x: 805, y: 355, r: 28 },
+      ],
+      vents: [
+        { x: 395, y: 485, r: 25 },
+        { x: 815, y: 225, r: 24 },
+        { x: 815, y: 510, r: 24 },
+      ],
+    },
+    {
+      id: 9,
+      code: '09',
+      name: 'Obsidian Gauntlet',
+      patternName: 'Five-Spool Chain',
+      objective: 'Link all 5 gauntlet spools in sequence under 82% peak tension.',
+      difficulty: 'Severe',
+      threadMax: 465,
+      timeLimitSec: 135,
+      maxTensionPct: 82,
+      unlocked: false,
+      fog: { label: 'Abyssal Mist', count: 6, speed: 74, maxOpacity: 0.80, maxOcclusion: 0.92, rx: 228, ry: 154 },
+      origin: { x: 165, y: 555 },
+      bobbins: [
+        { id: 'b1', label: 'First Anchor', x: 325, y: 260, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+        { id: 'b2', label: 'Lower Forge', x: 530, y: 485, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b3', label: 'Crest Node', x: 685, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b4', label: 'Sump Node', x: 885, y: 485, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b5', label: 'Tail Spire', x: 1070, y: 255, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CW', wraps: 1, label: 'First Anchor' },
+        { bobbinId: 'b2', dir: 'CCW', wraps: 2, label: 'Lower Forge' },
+        { bobbinId: 'b3', dir: 'CW', wraps: 2, label: 'Crest Node' },
+        { bobbinId: 'b4', dir: 'CCW', wraps: 2, label: 'Sump Node' },
+        { bobbinId: 'b5', dir: 'CW', wraps: 1, label: 'Tail Spire' },
+      ],
+      pillars: [
+        { x: 425, y: 370, r: 28 },
+        { x: 785, y: 355, r: 28 },
+        { x: 980, y: 370, r: 28 },
+      ],
+      vents: [
+        { x: 530, y: 245, r: 22 },
+        { x: 685, y: 485, r: 22 },
+      ],
+    },
+    {
+      id: 10,
+      code: '10',
+      name: 'Core Nexus',
+      patternName: 'Core Singularity',
+      objective: 'Master all 5 Nexus coils amidst Caldera Shroud fog (80% max tension).',
+      difficulty: 'Apex',
+      threadMax: 500,
+      timeLimitSec: 145,
+      maxTensionPct: 80,
+      unlocked: false,
+      fog: { label: 'Caldera Shroud', count: 6, speed: 78, maxOpacity: 0.84, maxOcclusion: 0.94, rx: 232, ry: 156 },
+      origin: { x: 640, y: 595 },
+      bobbins: [
+        { id: 'b1', label: 'SW Nexus', x: 310, y: 465, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b2', label: 'NW Nexus', x: 345, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b3', label: 'NE Nexus', x: 935, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
+        { id: 'b4', label: 'SE Nexus', x: 970, y: 465, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
+        { id: 'b5', label: 'Core Heart', x: 640, y: 355, coreR: 27, collarR: 47, requiredWraps: 2, dir: 'CCW' },
+      ],
+      pattern: [
+        { bobbinId: 'b1', dir: 'CCW', wraps: 2, label: 'SW Nexus' },
+        { bobbinId: 'b2', dir: 'CW', wraps: 2, label: 'NW Nexus' },
+        { bobbinId: 'b3', dir: 'CCW', wraps: 2, label: 'NE Nexus' },
+        { bobbinId: 'b4', dir: 'CW', wraps: 2, label: 'SE Nexus' },
+        { bobbinId: 'b5', dir: 'CCW', wraps: 2, label: 'Core Heart' },
+      ],
+      pillars: [
+        { x: 485, y: 355, r: 28 },
+        { x: 795, y: 355, r: 28 },
+      ],
+      vents: [
+        { x: 490, y: 215, r: 22 },
+        { x: 790, y: 215, r: 22 },
+        { x: 490, y: 495, r: 22 },
+        { x: 790, y: 495, r: 22 },
       ],
     },
   ];
+
+  /**
+   * Local persistence for unlocked chambers, completion records, and preferences.
+   */
+  const ProgressStorage = {
+    KEY: 'volcanic_threadworks_progress_v1',
+
+    defaultData() {
+      return {
+        highestUnlocked: 1,
+        selectedChamberId: 1,
+        completed: {},
+        settings: {
+          emberDensity: 'medium',
+          lavaGlow: true,
+          forgeAudio: true,
+          reducedMotion: false,
+        },
+      };
+    },
+
+    load() {
+      const base = this.defaultData();
+      try {
+        const raw = window.localStorage.getItem(this.KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return base;
+
+        return {
+          highestUnlocked: MathUtil.clamp(
+            Number(parsed.highestUnlocked) || 1,
+            1,
+            CHAMBERS.length
+          ),
+          selectedChamberId: MathUtil.clamp(
+            Number(parsed.selectedChamberId) || 1,
+            1,
+            CHAMBERS.length
+          ),
+          completed: parsed.completed && typeof parsed.completed === 'object' ? parsed.completed : {},
+          settings: { ...base.settings, ...(parsed.settings || {}) },
+        };
+      } catch (_) {
+        return base;
+      }
+    },
+
+    save(data) {
+      try {
+        window.localStorage.setItem(this.KEY, JSON.stringify(data));
+      } catch (_) {
+        // Ignore storage quota or private-mode restrictions cleanly
+      }
+    },
+
+    clear() {
+      try {
+        window.localStorage.removeItem(this.KEY);
+      } catch (_) {
+        // Ignore
+      }
+      return this.defaultData();
+    },
+  };
 
   function formatDuration(totalSeconds) {
     const safe = Math.max(0, Math.ceil(totalSeconds));
@@ -912,6 +1135,8 @@
       this.threadMaxPx = 2200;
       this.threadUsedPx = 0;
       this.tension = 0.12; // 0..1
+      this.maxTension = 1; // level-specific ceiling (0.80..1.00)
+      this.peakTension = 0.12;
       this.timeRemaining = 90;
       this.elapsedSec = 0;
       this.progress = 0; // 0..1
@@ -1026,6 +1251,8 @@
       this.threadMaxPx = chamber.threadMax * PIXELS_PER_METER;
       this.threadUsedPx = Math.hypot(this.tip.x - this.origin.x, this.tip.y - this.origin.y);
       this.tension = 0.14;
+      this.maxTension = (chamber.maxTensionPct || 100) / 100;
+      this.peakTension = this.tension;
       this.timeRemaining = chamber.timeLimitSec;
       this.elapsedSec = 0;
       this.progress = 0;
@@ -1687,6 +1914,9 @@
         const relax = (baseline - this.tension) * Math.min(1, 3.4 * dt);
         this.tension = MathUtil.clamp(this.tension + relax, 0.08, 1);
       }
+      if (this.tension > this.peakTension) {
+        this.peakTension = this.tension;
+      }
     }
 
     _updateBobbinVisuals(dt) {
@@ -1717,8 +1947,12 @@
         );
       } else if (this._snagActive) {
         this._setFeedback('Thread snagged on basalt pillar — tension rising', 'warn', 0.4);
-      } else if (this.tension >= 0.78) {
-        this._setFeedback('Critical tension — slow drag or clear snag!', 'danger', 0.4);
+      } else if (this.tension >= this.maxTension - 0.14) {
+        this._setFeedback(
+          `Critical tension (${Math.round(this.maxTension * 100)}% limit) — slow drag or clear snag!`,
+          'danger',
+          0.4
+        );
       } else if (this._insufficientThread) {
         this._setFeedback('Insufficient spool for remaining seams — unwind excess slack', 'warn', 0.45);
       } else if (this.threadMaxPx - this.threadUsedPx < this.threadMaxPx * 0.16) {
@@ -1851,7 +2085,7 @@
         !this._ventHazardActive &&
         !this._snagActive;
 
-      if (patternComplete && this.tension < 1 && remainingM > 0) {
+      if (patternComplete && this.tension < this.maxTension && remainingM > 0) {
         this.active = false;
         this.paused = true;
         this.pointer.active = false;
@@ -1860,13 +2094,14 @@
             chamber: this.chamber,
             elapsedSec: this.elapsedSec,
             threadLeftM: Math.round(remainingM),
+            peakTensionPct: Math.round(this.peakTension * 100),
             progressPct: 100,
           });
         }
         return;
       }
 
-      if (this.tension >= 0.985) {
+      if (this.tension >= this.maxTension - 0.01) {
         this._overTensionTimer += dt;
       } else {
         this._overTensionTimer = Math.max(0, this._overTensionTimer - dt * 2);
@@ -1882,7 +2117,7 @@
       if (this._overTensionTimer >= 0.28) {
         failReason = this._ventHazardActive
           ? 'Magma vent heat severed the filament.'
-          : 'Thread tension exceeded breaking point.';
+          : `Thread tension exceeded the ${Math.round(this.maxTension * 100)}% chamber limit.`;
       } else if (this._spoolExhaustedTimer >= 0.65) {
         failReason = 'Spool exhausted before the seam pattern could lock.';
       } else if (this.timeRemaining <= 0) {
@@ -1928,8 +2163,15 @@
           ? 'Low'
           : 'Sufficient';
 
+      const maxTensionPct = Math.round(this.maxTension * 100);
+      const warnThreshold = Math.max(40, maxTensionPct - 32);
+      const critThreshold = Math.max(55, maxTensionPct - 14);
       const tensionLabel =
-        tensionPct >= 78 ? 'Critical' : tensionPct >= 50 ? 'Taut' : 'Calm';
+        tensionPct >= critThreshold
+          ? `Critical · Max ${maxTensionPct}%`
+          : tensionPct >= warnThreshold
+          ? `Taut · Max ${maxTensionPct}%`
+          : `Calm · Max ${maxTensionPct}%`;
 
       this.callbacks.onTelemetry({
         chamber: this.chamber,
@@ -1938,6 +2180,9 @@
         spoolLevel,
         spoolLabel,
         tensionPct,
+        maxTensionPct,
+        tensionLevel:
+          tensionPct >= critThreshold ? 'critical' : tensionPct >= warnThreshold ? 'warn' : 'normal',
         tensionLabel,
         progressPct: Math.round(this.progress * 100),
         timeRemainingSec: this.timeRemaining,
@@ -2563,6 +2808,8 @@
       this.els = {
         menuSelectedLevel: document.getElementById('menu-selected-level'),
         levelsPlayBadge: document.getElementById('levels-play-badge'),
+        levelsProgressSummary: document.getElementById('levels-progress-summary'),
+        levelsObjectiveText: document.getElementById('levels-objective-text'),
         hudLevelNum: document.getElementById('hud-level-num'),
         hudLevelName: document.getElementById('hud-level-name'),
         hudThreadPod: document.getElementById('hud-thread-pod'),
@@ -2572,6 +2819,7 @@
         hudTensionPod: document.getElementById('hud-tension-pod'),
         hudTensionValue: document.getElementById('hud-tension-value'),
         hudTensionBar: document.getElementById('hud-tension-bar'),
+        hudTensionCap: document.getElementById('hud-tension-cap'),
         hudTensionTag: document.getElementById('hud-tension-tag'),
         hudProgressValue: document.getElementById('hud-progress-value'),
         hudProgressBar: document.getElementById('hud-progress-bar'),
@@ -2581,7 +2829,9 @@
         hudStatusText: document.getElementById('hud-status-text'),
         hudResolution: document.getElementById('hud-resolution'),
         pauseLevelSubtitle: document.getElementById('pause-level-subtitle'),
+        victoryRating: document.getElementById('victory-rating'),
         victorySubtitle: document.getElementById('victory-subtitle'),
+        victoryUnlockBanner: document.getElementById('victory-unlock-banner'),
         victoryTime: document.getElementById('victory-stat-time'),
         victoryThread: document.getElementById('victory-stat-thread'),
         victoryProgress: document.getElementById('victory-stat-progress'),
@@ -2591,19 +2841,17 @@
         failureProgress: document.getElementById('failure-stat-progress'),
         failureTime: document.getElementById('failure-stat-time'),
         failureThread: document.getElementById('failure-stat-thread'),
+        resetProgressBtn: document.getElementById('btn-reset-progress'),
       };
 
+      this.progressData = ProgressStorage.load();
       this.state = 'menu'; // 'menu' | 'stage' | 'overlay'
       this.activeScreen = 'title';
       this.screenHistory = [];
-      this.selectedChamberId = CHAMBERS[0].id;
+      this.selectedChamberId = this.progressData.selectedChamberId;
+      this._resetConfirmArmed = false;
 
-      this.settings = {
-        emberDensity: 'medium',
-        lavaGlow: true,
-        forgeAudio: true,
-        reducedMotion: false,
-      };
+      this.settings = { ...this.progressData.settings };
 
       this._boundClick = (event) => this._handleClick(event);
       this._boundChange = (event) => this._handleSettingChange(event);
@@ -2611,6 +2859,8 @@
     }
 
     init() {
+      this._applySavedProgress();
+      this._syncSettingsControls();
       this._renderLevelGrid();
       this._syncChamberLabels();
 
@@ -2618,6 +2868,32 @@
       document.addEventListener('change', this._boundChange);
       window.addEventListener('keydown', this._boundKeyDown);
       this._syncView();
+    }
+
+    _applySavedProgress() {
+      const highest = MathUtil.clamp(this.progressData.highestUnlocked || 1, 1, CHAMBERS.length);
+      for (let i = 0; i < CHAMBERS.length; i += 1) {
+        CHAMBERS[i].unlocked = CHAMBERS[i].id <= highest;
+      }
+      const chosen = CHAMBERS.find((c) => c.id === this.selectedChamberId);
+      if (!chosen || !chosen.unlocked) {
+        this.selectedChamberId = CHAMBERS[0].id;
+      }
+      this.body.classList.toggle('reduced-motion', Boolean(this.settings.reducedMotion));
+    }
+
+    _syncSettingsControls() {
+      const inputs = document.querySelectorAll('[data-setting]');
+      for (let i = 0; i < inputs.length; i += 1) {
+        const input = inputs[i];
+        const key = input.dataset.setting;
+        if (!(key in this.settings)) continue;
+        if (input.type === 'checkbox') {
+          input.checked = Boolean(this.settings[key]);
+        } else {
+          input.value = String(this.settings[key]);
+        }
+      }
     }
 
     getSelectedChamber() {
@@ -2629,17 +2905,45 @@
       if (!target || !target.unlocked) return;
 
       this.selectedChamberId = target.id;
+      this.progressData.selectedChamberId = target.id;
+      ProgressStorage.save(this.progressData);
+
       this._renderLevelGrid();
       this._syncChamberLabels();
     }
 
-    unlockNextChamber(clearedChamberId) {
-      const next = CHAMBERS.find((c) => c.id === clearedChamberId + 1);
+    recordChamberCompletion(summary) {
+      const id = summary.chamber.id;
+      const prevRecord = this.progressData.completed[id];
+      const elapsed = Math.max(1, Math.round(summary.elapsedSec));
+      const isNewBest = !prevRecord || elapsed < prevRecord.bestTimeSec;
+
+      this.progressData.completed[id] = {
+        bestTimeSec: prevRecord ? Math.min(prevRecord.bestTimeSec, elapsed) : elapsed,
+        bestThreadLeftM: prevRecord
+          ? Math.max(prevRecord.bestThreadLeftM, summary.threadLeftM)
+          : summary.threadLeftM,
+        bestPeakTensionPct: prevRecord
+          ? Math.min(prevRecord.bestPeakTensionPct, summary.peakTensionPct || 100)
+          : summary.peakTensionPct || 100,
+        completions: (prevRecord ? prevRecord.completions : 0) + 1,
+      };
+
+      let unlockedChamber = null;
+      const next = CHAMBERS.find((c) => c.id === id + 1);
       if (next && !next.unlocked) {
         next.unlocked = true;
-        next.difficulty = next.id === 5 ? 'Crucible' : 'Apex';
-        this._renderLevelGrid();
+        unlockedChamber = next;
       }
+
+      if (id + 1 > this.progressData.highestUnlocked && id < CHAMBERS.length) {
+        this.progressData.highestUnlocked = id + 1;
+      }
+
+      ProgressStorage.save(this.progressData);
+      this._renderLevelGrid();
+
+      return { unlockedChamber, isNewBest, isFirstClear: !prevRecord };
     }
 
     updateResolution(width, height) {
@@ -2676,9 +2980,10 @@
         if (parent) parent.setAttribute('aria-valuenow', String(data.tensionPct));
       }
       if (this.els.hudTensionPod) {
-        const level =
-          data.tensionPct >= 78 ? 'critical' : data.tensionPct >= 50 ? 'warn' : 'normal';
-        this.els.hudTensionPod.dataset.tensionLevel = level;
+        this.els.hudTensionPod.dataset.tensionLevel = data.tensionLevel || 'normal';
+      }
+      if (this.els.hudTensionCap) {
+        this.els.hudTensionCap.style.left = `${data.maxTensionPct || 100}%`;
       }
       if (this.els.hudTensionTag) {
         this.els.hudTensionTag.textContent = data.tensionLabel || 'Calm';
@@ -2737,11 +3042,38 @@
     }
 
     showVictory(summary) {
-      this.unlockNextChamber(summary.chamber.id);
+      const outcome = this.recordChamberCompletion(summary);
       const label = `${summary.chamber.code} · ${summary.chamber.name}`;
 
+      // Compute clean weave rating from slack and peak tension
+      const spoolMargin = summary.threadLeftM / Math.max(1, summary.chamber.threadMax);
+      const peakPct = summary.peakTensionPct || 0;
+      const rating =
+        spoolMargin >= 0.28 && peakPct <= 55
+          ? 'Master Weave · Lattice Stabilized'
+          : spoolMargin >= 0.16 && peakPct <= 72
+          ? 'Clean Forging · Lattice Stabilized'
+          : 'Steady Seam · Lattice Stabilized';
+
+      if (this.els.victoryRating) {
+        this.els.victoryRating.textContent = rating;
+      }
       if (this.els.victorySubtitle) {
-        this.els.victorySubtitle.textContent = `${label} forged cleanly.`;
+        this.els.victorySubtitle.textContent = `${label} forged cleanly (Peak Tension: ${peakPct}%).`;
+      }
+      if (this.els.victoryUnlockBanner) {
+        if (outcome.unlockedChamber) {
+          this.els.victoryUnlockBanner.textContent = `Unlocked: ${outcome.unlockedChamber.code} · ${outcome.unlockedChamber.name}`;
+          this.els.victoryUnlockBanner.hidden = false;
+        } else if (summary.chamber.id === CHAMBERS.length && outcome.isFirstClear) {
+          this.els.victoryUnlockBanner.textContent = 'All 10 Chambers Mastered!';
+          this.els.victoryUnlockBanner.hidden = false;
+        } else if (outcome.isNewBest && !outcome.isFirstClear) {
+          this.els.victoryUnlockBanner.textContent = 'New Personal Best Time!';
+          this.els.victoryUnlockBanner.hidden = false;
+        } else {
+          this.els.victoryUnlockBanner.hidden = true;
+        }
       }
       if (this.els.victoryTime) {
         this.els.victoryTime.textContent = formatDuration(summary.elapsedSec);
@@ -2759,7 +3091,7 @@
         this.els.victoryNextBtn.disabled = !hasNext;
         this.els.victoryNextMeta.textContent = hasNext
           ? `${nextChamber.code} · ${nextChamber.name}`
-          : 'All Chambers Cleared';
+          : 'All 10 Chambers Cleared';
       }
 
       this._openOverlay('victory');
@@ -2851,8 +3183,14 @@
       if (!this.levelGrid) return;
       this.levelGrid.innerHTML = '';
 
+      let clearedCount = 0;
+
       for (let i = 0; i < CHAMBERS.length; i += 1) {
         const chamber = CHAMBERS[i];
+        const record = this.progressData.completed[chamber.id];
+        const isCleared = Boolean(record);
+        if (isCleared) clearedCount += 1;
+
         const isSelected = chamber.id === this.selectedChamberId;
 
         const card = document.createElement('button');
@@ -2860,26 +3198,40 @@
         card.className = 'level-card';
         if (isSelected) card.classList.add('is-selected');
         if (!chamber.unlocked) card.classList.add('is-locked');
+        if (isCleared) card.classList.add('is-cleared');
 
         card.disabled = !chamber.unlocked;
         card.dataset.chamberId = String(chamber.id);
         card.setAttribute('role', 'option');
         card.setAttribute('aria-selected', String(isSelected));
 
+        const statusTag = !chamber.unlocked
+          ? 'Locked'
+          : isCleared
+          ? 'Cleared'
+          : chamber.difficulty;
+
+        const metaLeft = isCleared ? `Best ${formatDuration(record.bestTimeSec)}` : chamber.fog.label;
+        const metaRight = `${chamber.threadMax}m · ≤${chamber.maxTensionPct}%`;
+
         card.innerHTML = `
           <div class="level-card__top">
             <span class="level-card__num">${chamber.code}</span>
-            <span class="level-card__tag">${chamber.difficulty}</span>
+            <span class="level-card__tag">${statusTag}</span>
           </div>
           <h3 class="level-card__name">${chamber.name}</h3>
           <div class="level-card__pattern">${chamber.patternName}</div>
           <div class="level-card__meta">
-            <span>${chamber.fog.label}</span>
-            <span>${chamber.threadMax} m</span>
+            <span>${metaLeft}</span>
+            <span>${metaRight}</span>
           </div>
         `;
 
         this.levelGrid.appendChild(card);
+      }
+
+      if (this.els.levelsProgressSummary) {
+        this.els.levelsProgressSummary.textContent = `${clearedCount} / ${CHAMBERS.length} Cleared`;
       }
     }
 
@@ -2889,6 +3241,9 @@
       if (this.els.menuSelectedLevel) this.els.menuSelectedLevel.textContent = label;
       if (this.els.levelsPlayBadge) this.els.levelsPlayBadge.textContent = chamber.code;
       if (this.els.pauseLevelSubtitle) this.els.pauseLevelSubtitle.textContent = label;
+      if (this.els.levelsObjectiveText) {
+        this.els.levelsObjectiveText.textContent = `${chamber.objective} (${chamber.threadMax} m spool · ${chamber.fog.label})`;
+      }
     }
 
     _handleClick(event) {
@@ -2924,8 +3279,42 @@
         if (typeof this.callbacks.onExitChamber === 'function') {
           this.callbacks.onExitChamber();
         }
+      } else if (action === 'reset-progress') {
+        this._handleResetProgress();
       } else if (action === 'back') {
+        this._disarmResetButton();
         this.goBack();
+      }
+    }
+
+    _handleResetProgress() {
+      if (!this._resetConfirmArmed) {
+        this._resetConfirmArmed = true;
+        if (this.els.resetProgressBtn) {
+          this.els.resetProgressBtn.textContent = 'Confirm Reset';
+        }
+        return;
+      }
+
+      this._resetConfirmArmed = false;
+      this.progressData = ProgressStorage.clear();
+      this.progressData.settings = { ...this.settings };
+      ProgressStorage.save(this.progressData);
+
+      this.selectedChamberId = CHAMBERS[0].id;
+      this._applySavedProgress();
+      this._renderLevelGrid();
+      this._syncChamberLabels();
+
+      if (this.els.resetProgressBtn) {
+        this.els.resetProgressBtn.textContent = 'Cleared';
+      }
+    }
+
+    _disarmResetButton() {
+      this._resetConfirmArmed = false;
+      if (this.els.resetProgressBtn) {
+        this.els.resetProgressBtn.textContent = 'Reset';
       }
     }
 
@@ -2937,6 +3326,8 @@
       const key = input.dataset.setting;
       const value = input.type === 'checkbox' ? Boolean(input.checked) : input.value;
       this.settings = { ...this.settings, [key]: value };
+      this.progressData.settings = { ...this.settings };
+      ProgressStorage.save(this.progressData);
 
       this.body.classList.toggle('reduced-motion', Boolean(this.settings.reducedMotion));
 
@@ -3050,6 +3441,8 @@
       });
 
       this.ui.init();
+      this.backdrop.applySettings(this.ui.settings);
+      this.engine.setReducedMotion(this.ui.settings.reducedMotion);
       this.stage.init();
       this.engine.init();
       this.start();

@@ -63,7 +63,7 @@
               <span id="hud-tension-value" class="hud-value hud-value--mono">14%</span>
             </div>
             <div
-              class="hud-meter"
+              class="hud-meter hud-meter--capped"
               role="progressbar"
               aria-label="Thread Tension"
               aria-valuemin="0"
@@ -71,6 +71,7 @@
               aria-valuenow="14"
             >
               <span id="hud-tension-bar" class="hud-meter__fill hud-meter__fill--tension" style="width: 14%"></span>
+              <span id="hud-tension-cap" class="hud-meter__cap" style="left: 100%" aria-hidden="true"></span>
             </div>
             <span id="hud-tension-tag" class="hud-pod__sub">Calm</span>
           </div>
@@ -174,7 +175,7 @@
             </button>
             <button type="button" class="btn btn--secondary" data-screen-target="levels">
               <span class="btn__text">Level Selection</span>
-              <span class="btn__meta">6 Chambers</span>
+              <span class="btn__meta">10 Chambers</span>
             </button>
             <button type="button" class="btn btn--secondary" data-screen-target="settings">
               <span class="btn__text">Settings</span>
@@ -183,9 +184,9 @@
           </nav>
 
           <footer class="panel__footer">
-            <span>Basalt Engine Shell</span>
+            <span>Basalt Forge</span>
             <span aria-hidden="true">&bull;</span>
-            <span class="mono-tag">v0.2 UI</span>
+            <span class="mono-tag">10-Chamber Edition</span>
           </footer>
         </div>
       </div>
@@ -200,11 +201,18 @@
         hidden
       >
         <div class="panel__surface">
-          <header class="panel__header">
-            <span class="crest__kicker">Caldera Descent</span>
-            <h2 id="levels-heading" class="section-title">Level Selection</h2>
-            <p class="section-sub">Choose an obsidian chamber to calibrate and enter.</p>
+          <header class="panel__header panel__header--split">
+            <div>
+              <span class="crest__kicker">Caldera Descent</span>
+              <h2 id="levels-heading" class="section-title">Level Selection</h2>
+            </div>
+            <span id="levels-progress-summary" class="progress-badge">0 / 10 Cleared</span>
           </header>
+
+          <div id="levels-objective-banner" class="objective-banner" aria-live="polite">
+            <span class="objective-banner__label">Objective</span>
+            <span id="levels-objective-text" class="objective-banner__text">Complete the Twin Crest seam across 2 bobbins</span>
+          </div>
 
           <div id="level-grid" class="level-grid" role="listbox" aria-label="Volcanic Chambers">
             <!-- Populated cleanly by UIManager from level definitions -->
@@ -274,6 +282,16 @@
               </div>
               <input id="opt-reduced-motion" type="checkbox" class="toggle-control" data-setting="reducedMotion" />
             </label>
+
+            <div class="setting-item">
+              <div class="setting-item__copy">
+                <span class="setting-item__title">Saved Progress</span>
+                <span class="setting-item__desc">Clears locally saved chamber unlocks and best records.</span>
+              </div>
+              <button id="btn-reset-progress" type="button" class="btn-reset" data-action="reset-progress">
+                Reset
+              </button>
+            </div>
           </div>
 
           <div class="action-row action-row--single">
@@ -335,9 +353,10 @@
             <div class="status-seal status-seal--victory" aria-hidden="true">
               <span class="status-seal__core"></span>
             </div>
-            <span class="crest__kicker">Lattice Stabilized</span>
+            <span id="victory-rating" class="crest__kicker">Lattice Stabilized</span>
             <h2 id="victory-heading" class="section-title section-title--victory">Victory</h2>
             <p id="victory-subtitle" class="section-sub">01 &middot; Basalt Vault forged cleanly.</p>
+            <div id="victory-unlock-banner" class="victory-unlock-banner" hidden></div>
           </header>
 
           <div class="stat-trio" aria-label="Chamber Results">

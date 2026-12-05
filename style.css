@@ -437,12 +437,29 @@ body[data-state="overlay"] .hud-area {
 
 /* Progress & Thread Meters */
 .hud-meter {
+  position: relative;
   width: 100%;
   height: 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.05);
   overflow: hidden;
+}
+
+.hud-meter--capped {
+  overflow: visible;
+}
+
+.hud-meter__cap {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-1px);
+  border-radius: 2px;
+  background: #ff6e54;
+  box-shadow: 0 0 6px rgba(255, 86, 62, 0.75);
+  pointer-events: none;
 }
 
 .hud-meter__fill {
@@ -626,7 +643,7 @@ body[data-state="stage"] .menu-area {
 }
 
 .panel--wide {
-  width: min(740px, 100%);
+  width: min(920px, 100%);
 }
 
 .panel[hidden] {
@@ -946,14 +963,64 @@ body[data-state="stage"] .menu-area {
 }
 
 /* ==========================================================================
-   LEVEL SELECTION GRID
+   LEVEL SELECTION GRID & OBJECTIVE BANNER
    ========================================================================== */
+
+.panel__header--split {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  margin-bottom: 14px;
+}
+
+.progress-badge {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--lava-gold);
+  background: rgba(255, 148, 54, 0.14);
+  border: 1px solid rgba(255, 148, 54, 0.34);
+  white-space: nowrap;
+}
+
+.objective-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 9px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 10, 16, 0.76);
+  border: 1px solid var(--basalt-border-soft);
+  text-align: left;
+}
+
+.objective-banner__label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lava-amber);
+  white-space: nowrap;
+}
+
+.objective-banner__text {
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
 
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
   text-align: left;
+  max-height: 48dvh;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .level-card {
@@ -963,8 +1030,8 @@ body[data-state="stage"] .menu-area {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
-  padding: 14px;
+  gap: 7px;
+  padding: 11px 12px;
   border-radius: var(--radius-md);
   background: rgba(14, 12, 18, 0.78);
   border: 1px solid var(--basalt-border-soft);
@@ -976,6 +1043,16 @@ body[data-state="stage"] .menu-area {
     border-color var(--t-fast),
     box-shadow var(--t-fast),
     background var(--t-fast);
+}
+
+.level-card.is-cleared {
+  border-color: rgba(255, 208, 123, 0.28);
+}
+
+.level-card.is-cleared .level-card__tag {
+  color: #160c07;
+  background: linear-gradient(135deg, #ffd485, #ff9436);
+  border-color: rgba(255, 212, 133, 0.85);
 }
 
 .level-card:hover:not(:disabled),
@@ -1109,6 +1186,47 @@ body[data-state="stage"] .menu-area {
   height: 19px;
   accent-color: var(--lava-amber);
   cursor: pointer;
+}
+
+.btn-reset {
+  appearance: none;
+  cursor: pointer;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(214, 62, 38, 0.45);
+  background: rgba(199, 43, 22, 0.16);
+  color: #ffb1a3;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+.btn-reset:hover,
+.btn-reset:focus-visible {
+  outline: none;
+  border-color: #ff7761;
+  background: rgba(199, 43, 22, 0.3);
+}
+
+.victory-unlock-banner {
+  margin-top: 12px;
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--lava-gold);
+  background: rgba(255, 166, 54, 0.16);
+  border: 1px solid rgba(255, 212, 133, 0.45);
+  box-shadow: 0 0 16px rgba(255, 148, 54, 0.22);
+}
+
+.victory-unlock-banner[hidden] {
+  display: none;
 }
 
 .status-seal {
