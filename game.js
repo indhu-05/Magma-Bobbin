@@ -49,6 +49,7 @@
       threadMax: 220,
       timeLimitSec: 90,
       unlocked: true,
+      fog: { label: 'Light Mist', count: 2, speed: 34, maxOpacity: 0.24, maxOcclusion: 0.36, rx: 165, ry: 112 },
       origin: { x: 640, y: 585 },
       bobbins: [
         { id: 'b1', label: 'West Spool', x: 420, y: 345, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
@@ -72,6 +73,7 @@
       threadMax: 260,
       timeLimitSec: 105,
       unlocked: true,
+      fog: { label: 'Drifting Fog', count: 3, speed: 44, maxOpacity: 0.44, maxOcclusion: 0.62, rx: 190, ry: 128 },
       origin: { x: 210, y: 560 },
       bobbins: [
         { id: 'b1', label: 'North Post', x: 450, y: 275, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
@@ -98,6 +100,7 @@
       threadMax: 290,
       timeLimitSec: 110,
       unlocked: true,
+      fog: { label: 'Dense Plumes', count: 4, speed: 52, maxOpacity: 0.58, maxOcclusion: 0.78, rx: 205, ry: 138 },
       origin: { x: 640, y: 595 },
       bobbins: [
         { id: 'b1', label: 'Left Spire', x: 380, y: 305, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CCW' },
@@ -126,6 +129,7 @@
       threadMax: 340,
       timeLimitSec: 125,
       unlocked: true,
+      fog: { label: 'Heavy Ash-Fog', count: 5, speed: 62, maxOpacity: 0.70, maxOcclusion: 0.88, rx: 215, ry: 146 },
       origin: { x: 180, y: 375 },
       bobbins: [
         { id: 'b1', label: 'Upper Gate', x: 430, y: 225, coreR: 26, collarR: 46, requiredWraps: 1, dir: 'CW' },
@@ -157,6 +161,7 @@
       threadMax: 360,
       timeLimitSec: 125,
       unlocked: false,
+      fog: { label: 'Thick Veil', count: 5, speed: 68, maxOpacity: 0.76, maxOcclusion: 0.92, rx: 220, ry: 150 },
       origin: { x: 640, y: 180 },
       bobbins: [
         { id: 'b1', label: 'West Anvil', x: 350, y: 330, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CW' },
@@ -186,6 +191,7 @@
       threadMax: 420,
       timeLimitSec: 135,
       unlocked: false,
+      fog: { label: 'Caldera Shroud', count: 6, speed: 74, maxOpacity: 0.82, maxOcclusion: 0.94, rx: 230, ry: 155 },
       origin: { x: 640, y: 375 },
       bobbins: [
         { id: 'b1', label: 'NW Node', x: 320, y: 225, coreR: 26, collarR: 46, requiredWraps: 2, dir: 'CCW' },
@@ -899,6 +905,9 @@
       this.pillars = [];
       this.vents = [];
       this.sparks = [];
+      this.chamberFog = [];
+      this.reducedMotion = false;
+      this._fogWarningTarget = null;
 
       this.threadMaxPx = 2200;
       this.threadUsedPx = 0;
@@ -950,6 +959,11 @@
         [0.55, 'rgba(180, 24, 14, 0.22)'],
         [1, 'rgba(0, 0, 0, 0)'],
       ]);
+      this._chamberFogSprite = SpriteCache.createFogSprite(320, 192);
+    }
+
+    setReducedMotion(flag) {
+      this.reducedMotion = Boolean(flag);
     }
 
     init() {
@@ -986,6 +1000,8 @@
         outOfOrder: false,
         isCurrentTarget: index === 0,
         glowPulse: 0,
+        fogOcclusion: 0,
+        fogWarning: 0,
       }));
 
       this.seamState = {
@@ -1004,6 +1020,8 @@
       this.pillars = chamber.pillars.map((p) => ({ ...p }));
       this.vents = chamber.vents.map((v) => ({ ...v }));
       this.sparks = [];
+      this._fogWarningTarget = null;
+      this._initChamberFog(chamber);
 
       this.threadMaxPx = chamber.threadMax * PIXELS_PER_METER;
       this.threadUsedPx = Math.hypot(this.tip.x - this.origin.x, this.tip.y - this.origin.y);
@@ -1045,6 +1063,7 @@
     update(dt) {
       this.time += dt;
       this._updateSparks(dt);
+      this._updateChamberFog(dt);
 
       if (!this.active || this.paused) return;
 
@@ -1095,6 +1114,7 @@
       this._drawBasaltPillars(ctx);
       this._drawOriginSpool(ctx);
       this._drawBobbins(ctx);
+      this._drawChamberFog(ctx);
       this._drawThread(ctx);
       this._drawShuttle(ctx);
       this._drawSparks(ctx);
@@ -1703,7 +1723,116 @@
         this._setFeedback('Insufficient spool for remaining seams — unwind excess slack', 'warn', 0.45);
       } else if (this.threadMaxPx - this.threadUsedPx < this.threadMaxPx * 0.16) {
         this._setFeedback('Low spool remaining — keep route tight', 'warn', 0.4);
+      } else if (this._fogWarningTarget && this.feedback.ttl <= 0) {
+        this._setFeedback(
+          `Ash-fog drifting over ${this._fogWarningTarget.label} — note ${this._fogWarningTarget.dir} wind`,
+          'neutral',
+          0.6
+        );
       }
+    }
+
+    _initChamberFog(chamber) {
+      const cfg = chamber.fog || {
+        label: 'Light Mist',
+        count: 2,
+        speed: 36,
+        maxOpacity: 0.28,
+        maxOcclusion: 0.4,
+        rx: 175,
+        ry: 120,
+      };
+      this.chamberFog = [];
+
+      const bobbins = chamber.bobbins || [];
+      for (let i = 0; i < cfg.count; i += 1) {
+        const dir = i % 2 === 0 ? 1 : -1;
+        const anchorBobbin = bobbins.length > 0 ? bobbins[i % bobbins.length] : null;
+        const baseY = anchorBobbin
+          ? anchorBobbin.y + ((i % 3) - 1) * 26
+          : 230 + (i / Math.max(1, cfg.count)) * 280;
+
+        this.chamberFog.push({
+          x: ((i + 0.5) / cfg.count) * (LOGICAL_WIDTH + cfg.rx * 2) - cfg.rx,
+          baseY: MathUtil.clamp(baseY, PLAY_BOUNDS.minY + 40, PLAY_BOUNDS.maxY - 40),
+          y: baseY,
+          rx: cfg.rx * (0.92 + (i % 3) * 0.08),
+          ry: cfg.ry * (0.92 + ((i + 1) % 3) * 0.07),
+          vx: dir * cfg.speed * (0.88 + (i % 3) * 0.12),
+          opacity: cfg.maxOpacity * (0.85 + (i % 2) * 0.15),
+          phase: i * 1.7,
+        });
+      }
+    }
+
+    _updateChamberFog(dt) {
+      if (!this.chamberFog || this.chamberFog.length === 0) return;
+
+      const motionScale = this.reducedMotion ? 0.25 : 1;
+      const step = dt * motionScale;
+      const fogCfg = this.chamber.fog || { maxOcclusion: 0.5 };
+
+      for (let i = 0; i < this.chamberFog.length; i += 1) {
+        const f = this.chamberFog[i];
+        f.x += f.vx * step;
+        f.y = f.baseY + Math.sin(this.time * 0.65 + f.phase) * 18;
+
+        const margin = f.rx + 40;
+        if (f.vx > 0 && f.x > LOGICAL_WIDTH + margin) {
+          f.x = -margin;
+        } else if (f.vx < 0 && f.x < -margin) {
+          f.x = LOGICAL_WIDTH + margin;
+        }
+      }
+
+      let warningTarget = null;
+      for (let i = 0; i < this.bobbins.length; i += 1) {
+        const b = this.bobbins[i];
+        let rawDensity = 0;
+        let approachSignal = 0;
+
+        for (let j = 0; j < this.chamberFog.length; j += 1) {
+          const f = this.chamberFog[j];
+          const nx = (b.x - f.x) / f.rx;
+          const ny = (b.y - f.y) / f.ry;
+          const d2 = nx * nx + ny * ny;
+          if (d2 < 1) {
+            rawDensity += Math.pow(1 - d2, 1.35);
+          }
+
+          // Sample upstream along fog velocity (1.0s to 2.2s ahead) for early warning
+          const lookTimes = [1.0, 1.7, 2.3];
+          for (let k = 0; k < lookTimes.length; k += 1) {
+            const fx = f.x + f.vx * lookTimes[k] * motionScale;
+            const anx = (b.x - fx) / (f.rx * 1.05);
+            const any = (b.y - f.y) / (f.ry * 1.05);
+            const ad2 = anx * anx + any * any;
+            if (ad2 < 1) {
+              approachSignal = Math.max(approachSignal, Math.pow(1 - ad2, 1.1));
+            }
+          }
+        }
+
+        // Fair near-shuttle thermal clearing so close-range winding stays readable
+        const distToShuttle = Math.hypot(b.x - this.tip.x, b.y - this.tip.y);
+        const heatClear =
+          distToShuttle < 110
+            ? MathUtil.clamp(1 - (distToShuttle - 42) / 68, 0, 0.78)
+            : 0;
+
+        const targetOcc = MathUtil.clamp(rawDensity, 0, 1) * fogCfg.maxOcclusion * (1 - heatClear);
+        b.fogOcclusion += (targetOcc - b.fogOcclusion) * Math.min(1, 5.5 * dt);
+
+        const targetWarn =
+          b.fogOcclusion < 0.42 && !b.completed ? MathUtil.clamp(approachSignal, 0, 1) : 0;
+        b.fogWarning += (targetWarn - b.fogWarning) * Math.min(1, 6 * dt);
+
+        if (b.isCurrentTarget && !b.completed && b.fogWarning > 0.45 && b.fogOcclusion < 0.36) {
+          warningTarget = b;
+        }
+      }
+
+      this._fogWarningTarget = warningTarget;
     }
 
     _setFeedback(text, tone, ttl) {
@@ -1982,6 +2111,9 @@
         if (!b) continue;
 
         ctx.save();
+        const linkDim = step.status === 'completed' ? 1 : 1 - b.fogOcclusion * 0.72;
+        ctx.globalAlpha = MathUtil.clamp(linkDim, 0.22, 1);
+
         if (step.status === 'completed') {
           ctx.strokeStyle = 'rgba(255, 212, 133, 0.34)';
           ctx.lineWidth = 2.2;
@@ -2082,16 +2214,19 @@
         const b = this.bobbins[i];
         const ratio = MathUtil.clamp(b.validWraps / b.requiredWraps, 0, 1);
         const hasError = b.invalidReverse || b.outOfOrder;
+        const occlusion = hasError ? 0 : b.fogOcclusion;
+        const indicatorAlpha = MathUtil.clamp(1 - occlusion * 0.88, 0.12, 1);
+        const coreAlpha = MathUtil.clamp(1 - occlusion * 0.48, 0.48, 1);
 
         ctx.save();
 
-        // Radiant aura via cached sprite
+        // Radiant aura via cached sprite (dimmed gently under fog, boosted on completed/error)
         const auraSprite = hasError
           ? this._glowCrimson
           : b.completed
           ? this._glowGold
           : this._glowAmber;
-        const auraAlpha = hasError
+        const baseAuraAlpha = hasError
           ? 0.82
           : b.completed
           ? 0.8
@@ -2099,13 +2234,26 @@
           ? 0.56 + Math.sin(this.time * 4) * 0.16
           : 0.28 + b.glowPulse * 0.45;
         const auraSize = (b.collarR + 24) * 2;
-        ctx.globalAlpha = auraAlpha;
+        ctx.globalAlpha = baseAuraAlpha * (b.completed ? 0.65 + 0.35 * indicatorAlpha : indicatorAlpha);
         ctx.drawImage(auraSprite, b.x - auraSize * 0.5, b.y - auraSize * 0.5, auraSize, auraSize);
-        ctx.globalAlpha = 1;
 
-        // Active target pulsing ring
+        // Pre-obscuration warning shimmer before fog covers target indicators
+        if (b.fogWarning > 0.16 && occlusion < 0.45 && !b.completed && !hasError) {
+          const warnPulse = 0.45 + Math.sin(this.time * 8) * 0.3;
+          ctx.globalAlpha = b.fogWarning * warnPulse * 0.78;
+          ctx.strokeStyle = '#d8d0e0';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([3, 5]);
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.collarR + 22, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Active target pulsing ring (gradually fades under fog)
         if (b.isCurrentTarget && !b.completed && !hasError) {
           const targetR = b.collarR + 17 + Math.sin(this.time * 4.5) * 2.5;
+          ctx.globalAlpha = indicatorAlpha;
           ctx.strokeStyle = 'rgba(255, 212, 133, 0.42)';
           ctx.lineWidth = 1.4;
           ctx.setLineDash([4, 6]);
@@ -2116,7 +2264,8 @@
         }
 
         // Outer collar track
-        ctx.strokeStyle = hasError ? 'rgba(255, 86, 62, 0.55)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.globalAlpha = Math.max(0.35, indicatorAlpha);
+        ctx.strokeStyle = hasError ? 'rgba(255, 86, 62, 0.55)' : 'rgba(255, 255, 255, 0.14)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.collarR, 0, Math.PI * 2);
@@ -2130,6 +2279,7 @@
             ? startAng - ratio * Math.PI * 2
             : startAng + ratio * Math.PI * 2;
 
+          ctx.globalAlpha = b.completed ? Math.max(0.45, indicatorAlpha) : indicatorAlpha;
           ctx.strokeStyle = b.completed ? '#ffd485' : '#ff8a2b';
           ctx.lineWidth = 4;
           ctx.lineCap = 'round';
@@ -2138,12 +2288,14 @@
           ctx.stroke();
         }
 
-        // Directional arrows on CW / CCW bobbins
+        // Directional arrows on CW / CCW bobbins (gradually fade under fog)
         if (b.dir === 'CW' || b.dir === 'CCW') {
+          ctx.globalAlpha = indicatorAlpha;
           this._drawDirectionChevron(ctx, b.x, b.y, b.collarR + 10, b.dir === 'CW' ? 1 : -1, b.completed);
         }
 
-        // Faceted basalt bobbin core
+        // Faceted basalt bobbin core (keeps silhouette legible for fair collision)
+        ctx.globalAlpha = coreAlpha;
         ctx.beginPath();
         const facets = 10;
         for (let f = 0; f < facets; f += 1) {
@@ -2171,13 +2323,15 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Center magma core gem
+        // Center magma core gem (completed bobbins keep a gentle ember glint)
+        ctx.globalAlpha = b.completed ? Math.max(0.48, indicatorAlpha) : Math.max(0.28, indicatorAlpha);
         ctx.fillStyle = b.completed ? '#ffd485' : hasError ? '#ff4d36' : '#ff7a29';
         ctx.beginPath();
         ctx.arc(b.x, b.y, 7.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Order step badge on upper-left collar
+        // Order step badge on upper-left collar (gradually fades under fog)
+        ctx.globalAlpha = indicatorAlpha;
         const badgeX = b.x - b.collarR * 0.78;
         const badgeY = b.y - b.collarR * 0.78;
         ctx.fillStyle = hasError
@@ -2218,6 +2372,31 @@
 
         ctx.restore();
       }
+    }
+
+    _drawChamberFog(ctx) {
+      if (!this.chamberFog || this.chamberFog.length === 0) return;
+
+      ctx.save();
+      for (let i = 0; i < this.chamberFog.length; i += 1) {
+        const f = this.chamberFog[i];
+        const distToShuttle = Math.hypot(f.x - this.tip.x, f.y - this.tip.y);
+        const shuttleParting =
+          distToShuttle < 140
+            ? MathUtil.clamp(1 - distToShuttle / 140, 0, 0.35)
+            : 0;
+        const breathe = 0.88 + Math.sin(this.time * 0.9 + f.phase) * 0.12;
+
+        ctx.globalAlpha = MathUtil.clamp(f.opacity * breathe * (1 - shuttleParting), 0.04, 0.85);
+        ctx.drawImage(
+          this._chamberFogSprite,
+          f.x - f.rx,
+          f.y - f.ry,
+          f.rx * 2,
+          f.ry * 2
+        );
+      }
+      ctx.restore();
     }
 
     _drawDirectionChevron(ctx, cx, cy, radius, dirSign, completed) {
@@ -2693,8 +2872,9 @@
             <span class="level-card__tag">${chamber.difficulty}</span>
           </div>
           <h3 class="level-card__name">${chamber.name}</h3>
+          <div class="level-card__pattern">${chamber.patternName}</div>
           <div class="level-card__meta">
-            <span>${chamber.patternName}</span>
+            <span>${chamber.fog.label}</span>
             <span>${chamber.threadMax} m</span>
           </div>
         `;
@@ -2849,6 +3029,9 @@
         onSettingsChange: (nextSettings) => {
           if (this.backdrop) {
             this.backdrop.applySettings(nextSettings);
+          }
+          if (this.engine) {
+            this.engine.setReducedMotion(nextSettings.reducedMotion);
           }
         },
       });

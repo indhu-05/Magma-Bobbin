@@ -1040,6 +1040,11 @@ body[data-state="stage"] .menu-area {
   color: var(--text-primary);
 }
 
+.level-card__pattern {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
 .level-card__meta {
   display: flex;
   align-items: center;
