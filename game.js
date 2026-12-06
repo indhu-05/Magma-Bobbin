@@ -213,10 +213,10 @@
       code: '06',
       name: 'Basalt Archway',
       patternName: 'Archway Lock',
-      objective: 'Weave 5 complex archway coils through dense moving fog (76% max tension, 335 m spool).',
-      instructions: 'Tight 335 m spool & 76% tension limit! Watch fog warning rings before target indicators dim.',
+      objective: 'Weave 5 complex archway coils through dense moving fog (76% max tension, 360 m spool).',
+      instructions: 'Tight 360 m spool & 76% tension limit! Watch fog warning rings before target indicators dim.',
       difficulty: 'Tempest',
-      threadMax: 335,
+      threadMax: 360,
       timeLimitSec: 120,
       maxTensionPct: 76,
       tensionScale: 1.36,
@@ -252,11 +252,11 @@
       code: '07',
       name: 'Magma Hourglass',
       patternName: 'Hourglass Knot',
-      objective: 'Thread the 5-bobbin hourglass crossover (75% max tension, 390 m spool).',
+      objective: 'Thread the 5-bobbin hourglass crossover (75% max tension, 410 m spool).',
       instructions: 'Cross through the central Neck Fulcrum twice in opposite directions without snagging the neck pillars.',
       fx: 'hourglass-vortex',
       difficulty: 'Peril',
-      threadMax: 390,
+      threadMax: 410,
       timeLimitSec: 130,
       maxTensionPct: 75,
       tensionScale: 1.38,
@@ -298,7 +298,7 @@
       instructions: 'Stay calm in the thermal draft: wrap 01–03 (Intake), then coil 04–06 cleanly between the 3 vents.',
       fx: 'venturi-draft',
       difficulty: 'Volatile',
-      threadMax: 425,
+      threadMax: 440,
       timeLimitSec: 135,
       maxTensionPct: 73,
       tensionScale: 1.4,
@@ -339,7 +339,7 @@
       instructions: 'Complete the 5-spool Gauntlet Advance (01–05), then return across Crest Node & Lower Forge (06–07)!',
       fx: 'gauntlet-surge',
       difficulty: 'Severe',
-      threadMax: 495,
+      threadMax: 520,
       timeLimitSec: 145,
       maxTensionPct: 72,
       tensionScale: 1.42,
@@ -381,7 +381,7 @@
       instructions: 'Final Trial: Double-wrap all 4 outer nodes (01–04), thread the vent corridor into Core Heart (05), and seal at SW Nexus (06).',
       fx: 'nexus-core',
       difficulty: 'Apex',
-      threadMax: 495,
+      threadMax: 525,
       timeLimitSec: 155,
       maxTensionPct: 70,
       tensionScale: 1.45,
@@ -2174,7 +2174,7 @@
 
     _wrapThread() {
       let guard = 0;
-      while (guard < 16 && this.anchors.length < 360) {
+      while (guard < 16 && this.anchors.length < 1200) {
         guard += 1;
         const last = this.anchors[this.anchors.length - 1];
         let bestHit = null;
