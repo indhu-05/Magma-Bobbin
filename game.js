@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const GAME_VERSION = '1.0.0';
   const LOGICAL_WIDTH = 1280;
   const LOGICAL_HEIGHT = 720;
   const PIXELS_PER_METER = 10;
@@ -4724,6 +4725,7 @@
    */
   class VolcanicThreadworksApp {
     constructor() {
+      this.version = GAME_VERSION;
       this.ui = null;
       this.sound = null;
       this.backdrop = null;
