@@ -12,6 +12,8 @@
   });
 
   const PEG_STEP = Math.PI / 10; // 18 deg per wrap peg
+  const FOG_LOOK_TIMES = Object.freeze([1.0, 1.7, 2.3]);
+  const CHEVRON_OFFSETS = Object.freeze([-Math.PI * 0.5, Math.PI * 0.5]);
 
   /**
    * Volcanic palette & visual constants shared by canvas modules.
@@ -951,7 +953,7 @@
     constructor(canvas, frame, onResize) {
       this.canvas = canvas;
       this.frame = frame;
-      this.ctx = canvas.getContext('2d');
+      this.ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
       this.onResize = onResize;
 
       this.width = LOGICAL_WIDTH;
@@ -976,14 +978,30 @@
         this._resizeObserver = new ResizeObserver(this._boundResize);
         this._resizeObserver.observe(this.frame);
       }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', this._boundResize);
+      }
       window.addEventListener('resize', this._boundResize);
     }
 
     resize() {
       const rect = this.frame.getBoundingClientRect();
-      const cssWidth = Math.max(320, Math.floor(rect.width));
-      const cssHeight = Math.max(180, Math.floor(rect.height));
+      const cssWidth = Math.max(300, Math.floor(rect.width));
+      const cssHeight = Math.max(170, Math.floor(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const targetW = Math.round(cssWidth * dpr);
+      const targetH = Math.round(cssHeight * dpr);
+
+      if (
+        this.width === cssWidth &&
+        this.height === cssHeight &&
+        this.dpr === dpr &&
+        this.canvas.width === targetW &&
+        this.canvas.height === targetH
+      ) {
+        return;
+      }
 
       this.width = cssWidth;
       this.height = cssHeight;
@@ -993,8 +1011,10 @@
       this.offsetX = (cssWidth - LOGICAL_WIDTH * this.scale) * 0.5;
       this.offsetY = (cssHeight - LOGICAL_HEIGHT * this.scale) * 0.5;
 
-      this.canvas.width = Math.round(cssWidth * dpr);
-      this.canvas.height = Math.round(cssHeight * dpr);
+      if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+        this.canvas.width = targetW;
+        this.canvas.height = targetH;
+      }
 
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -1023,6 +1043,9 @@
       if (this._resizeObserver) {
         this._resizeObserver.disconnect();
         this._resizeObserver = null;
+      }
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', this._boundResize);
       }
       window.removeEventListener('resize', this._boundResize);
     }
@@ -1665,6 +1688,23 @@
         [1, 'rgba(0, 0, 0, 0)'],
       ]);
       this._chamberFogSprite = SpriteCache.createFogSprite(320, 192);
+      this._runsPool = [];
+      this._telemetryPayload = {
+        chamber: this.chamber,
+        threadLeftM: 0,
+        threadPct: 100,
+        spoolLevel: 'ok',
+        spoolLabel: 'Sufficient',
+        tensionPct: 14,
+        maxTensionPct: 100,
+        tensionLevel: 'normal',
+        tensionLabel: 'Calm',
+        progressPct: 0,
+        timeRemainingSec: 90,
+        feedbackText: '',
+        feedbackTone: 'neutral',
+        seamState: this.seamState,
+      };
     }
 
     setReducedMotion(flag) {
@@ -1696,23 +1736,33 @@
       this.pointer.y = this.tip.y;
       this.anchors = [{ x: this.origin.x, y: this.origin.y, bobbinId: null, angle: 0, side: 0 }];
 
-      this.bobbins = chamber.bobbins.map((b, index) => ({
-        ...b,
-        orderNumber: index + 1,
-        wrapR: b.coreR + 1.5,
-        hitR: b.coreR + 0.6,
-        wrappedRadians: 0,
-        visualRadians: 0,
-        validWraps: 0,
-        completed: false,
-        invalidReverse: false,
-        outOfOrder: false,
-        isCurrentTarget: index === 0,
-        glowPulse: 0,
-        completeAnim: 0,
-        fogOcclusion: 0,
-        fogWarning: 0,
-      }));
+      this.bobbins = chamber.bobbins.map((b, index) => {
+        const facets = [];
+        for (let f = 0; f < 10; f += 1) {
+          const ang = (f / 10) * Math.PI * 2;
+          facets.push({ x: b.x + Math.cos(ang) * b.coreR, y: b.y + Math.sin(ang) * b.coreR });
+        }
+        return {
+          ...b,
+          orderNumber: index + 1,
+          wrapR: b.coreR + 1.5,
+          hitR: b.coreR + 0.6,
+          wrappedRadians: 0,
+          visualRadians: 0,
+          validWraps: 0,
+          completed: false,
+          invalidReverse: false,
+          outOfOrder: false,
+          isCurrentTarget: index === 0,
+          glowPulse: 0,
+          completeAnim: 0,
+          fogOcclusion: 0,
+          fogWarning: 0,
+          _facets: facets,
+          _bodyGrad: null,
+          _stepIndices: [],
+        };
+      });
 
       this.seamState = {
         steps: (chamber.pattern || []).map((step, idx) => ({
@@ -1727,7 +1777,20 @@
         incorrectSections: [],
       };
 
-      this.pillars = chamber.pillars.map((p) => ({ ...p }));
+      for (let i = 0; i < this.seamState.steps.length; i += 1) {
+        const st = this.seamState.steps[i];
+        const b = this._getBobbin(st.bobbinId);
+        if (b) b._stepIndices.push(i);
+      }
+
+      this.pillars = chamber.pillars.map((p) => {
+        const poly = [];
+        for (let s = 0; s < 8; s += 1) {
+          const ang = (s / 8) * Math.PI * 2 + Math.PI / 8;
+          poly.push({ x: p.x + Math.cos(ang) * p.r, y: p.y + Math.sin(ang) * p.r });
+        }
+        return { ...p, _poly: poly, _fillGrad: null };
+      });
       this.vents = chamber.vents.map((v) => ({ ...v }));
       this.sparks = [];
       this.wrapRipples = [];
@@ -2249,7 +2312,7 @@
     }
 
     _extractWrapRuns() {
-      const runs = [];
+      let runCount = 0;
       let current = null;
 
       for (let i = 1; i < this.anchors.length; i += 1) {
@@ -2261,12 +2324,16 @@
         }
 
         if (!current || current.bobbinId !== a.bobbinId) {
-          current = {
-            bobbinId: a.bobbinId,
-            lockedRadians: 0,
-            visualRadians: 0,
-          };
-          runs.push(current);
+          current = this._runsPool[runCount];
+          if (!current) {
+            current = { bobbinId: a.bobbinId, lockedRadians: 0, visualRadians: 0 };
+            this._runsPool.push(current);
+          } else {
+            current.bobbinId = a.bobbinId;
+            current.lockedRadians = 0;
+            current.visualRadians = 0;
+          }
+          runCount += 1;
         }
 
         if (prev.bobbinId === a.bobbinId) {
@@ -2275,6 +2342,9 @@
           current.visualRadians += delta;
         }
       }
+
+      this._runsPool.length = runCount;
+      const runs = this._runsPool;
 
       const last = this.anchors[this.anchors.length - 1];
       if (last && last.bobbinId && current && current.bobbinId === last.bobbinId) {
@@ -2473,9 +2543,17 @@
 
       for (let i = 0; i < this.bobbins.length; i += 1) {
         const b = this.bobbins[i];
-        const bobbinSteps = steps.filter((s) => s.bobbinId === b.id);
-        const activeForBobbin = bobbinSteps.find((s) => s.status !== 'completed');
-        const displayStep = activeForBobbin || bobbinSteps[bobbinSteps.length - 1];
+        const idxs = b._stepIndices || [];
+        let activeForBobbin = null;
+        for (let j = 0; j < idxs.length; j += 1) {
+          const st = steps[idxs[j]];
+          if (st && st.status !== 'completed') {
+            activeForBobbin = st;
+            break;
+          }
+        }
+        const displayStep =
+          activeForBobbin || (idxs.length > 0 ? steps[idxs[idxs.length - 1]] : null);
 
         if (displayStep) {
           b.orderNumber = displayStep.index + 1;
@@ -2485,7 +2563,7 @@
             displayStep.status === 'completed'
               ? displayStep.wraps
               : displayStep.progress * displayStep.wraps;
-          b.completed = !activeForBobbin && bobbinSteps.length > 0;
+          b.completed = !activeForBobbin && idxs.length > 0;
         } else {
           b.completed = false;
         }
@@ -2712,10 +2790,9 @@
             rawDensity += Math.pow(1 - d2, 1.35);
           }
 
-          // Sample upstream along fog velocity (1.0s to 2.2s ahead) for early warning
-          const lookTimes = [1.0, 1.7, 2.3];
-          for (let k = 0; k < lookTimes.length; k += 1) {
-            const fx = f.x + f.vx * lookTimes[k] * motionScale;
+          // Sample upstream along fog velocity (1.0s to 2.3s ahead) for early warning
+          for (let k = 0; k < FOG_LOOK_TIMES.length; k += 1) {
+            const fx = f.x + f.vx * FOG_LOOK_TIMES[k] * motionScale;
             const anx = (b.x - fx) / (f.rx * 1.05);
             const any = (b.y - f.y) / (f.ry * 1.05);
             const ad2 = anx * anx + any * any;
@@ -2865,23 +2942,23 @@
           ? `Taut · Max ${maxTensionPct}%`
           : `Calm · Max ${maxTensionPct}%`;
 
-      this.callbacks.onTelemetry({
-        chamber: this.chamber,
-        threadLeftM: Math.round(threadLeftPx / PIXELS_PER_METER),
-        threadPct,
-        spoolLevel,
-        spoolLabel,
-        tensionPct,
-        maxTensionPct,
-        tensionLevel:
-          tensionPct >= critThreshold ? 'critical' : tensionPct >= warnThreshold ? 'warn' : 'normal',
-        tensionLabel,
-        progressPct: Math.round(this.progress * 100),
-        timeRemainingSec: this.timeRemaining,
-        feedbackText: this.feedback.text,
-        feedbackTone: this.feedback.tone,
-        seamState: this.seamState,
-      });
+      const payload = this._telemetryPayload;
+      payload.chamber = this.chamber;
+      payload.threadLeftM = Math.round(threadLeftPx / PIXELS_PER_METER);
+      payload.threadPct = threadPct;
+      payload.spoolLevel = spoolLevel;
+      payload.spoolLabel = spoolLabel;
+      payload.tensionPct = tensionPct;
+      payload.maxTensionPct = maxTensionPct;
+      payload.tensionLevel =
+        tensionPct >= critThreshold ? 'critical' : tensionPct >= warnThreshold ? 'warn' : 'normal';
+      payload.tensionLabel = tensionLabel;
+      payload.progressPct = Math.round(this.progress * 100);
+      payload.timeRemainingSec = this.timeRemaining;
+      payload.feedbackText = this.feedback.text;
+      payload.feedbackTone = this.feedback.tone;
+      payload.seamState = this.seamState;
+      this.callbacks.onTelemetry(payload);
     }
 
     _spawnSparks(x, y, count, color) {
@@ -2906,7 +2983,8 @@
         const s = this.sparks[i];
         s.life -= dt;
         if (s.life <= 0) {
-          this.sparks.splice(i, 1);
+          const last = this.sparks.pop();
+          if (i < this.sparks.length) this.sparks[i] = last;
           continue;
         }
         s.x += s.vx * dt;
@@ -2952,7 +3030,8 @@
         const r = this.wrapRipples[i];
         r.life -= dt;
         if (r.life <= 0) {
-          this.wrapRipples.splice(i, 1);
+          const last = this.wrapRipples.pop();
+          if (i < this.wrapRipples.length) this.wrapRipples[i] = last;
         }
       }
 
@@ -2960,7 +3039,8 @@
         const a = this.seamArcs[i];
         a.life -= dt;
         if (a.life <= 0) {
-          this.seamArcs.splice(i, 1);
+          const last = this.seamArcs.pop();
+          if (i < this.seamArcs.length) this.seamArcs[i] = last;
         }
       }
 
@@ -3182,22 +3262,22 @@
         ctx.arc(p.x + 3, p.y + 5, p.r + 2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Octagonal carved basalt block
+        // Octagonal carved basalt block using pre-baked vertices & gradient
+        const poly = p._poly;
         ctx.beginPath();
-        const sides = 8;
-        for (let s = 0; s < sides; s += 1) {
-          const ang = (s / sides) * Math.PI * 2 + Math.PI / 8;
-          const px = p.x + Math.cos(ang) * p.r;
-          const py = p.y + Math.sin(ang) * p.r;
-          if (s === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let s = 1; s < poly.length; s += 1) {
+          ctx.lineTo(poly[s].x, poly[s].y);
         }
         ctx.closePath();
 
-        const grad = ctx.createLinearGradient(p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r);
-        grad.addColorStop(0, '#302836');
-        grad.addColorStop(1, '#141118');
-        ctx.fillStyle = grad;
+        if (!p._fillGrad) {
+          const grad = ctx.createLinearGradient(p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r);
+          grad.addColorStop(0, '#302836');
+          grad.addColorStop(1, '#141118');
+          p._fillGrad = grad;
+        }
+        ctx.fillStyle = p._fillGrad;
         ctx.fill();
 
         ctx.strokeStyle = this._snagActive ? 'rgba(255, 118, 52, 0.65)' : 'rgba(255, 255, 255, 0.14)';
@@ -3423,23 +3503,23 @@
           this._drawDirectionChevron(ctx, b.x, b.y, b.collarR + 10, b.dir === 'CW' ? 1 : -1, b.completed);
         }
 
-        // Faceted basalt bobbin core (keeps silhouette legible for fair collision)
+        // Faceted basalt bobbin core (pre-baked vertices & lazy-cached gradient)
         ctx.globalAlpha = coreAlpha;
+        const facets = b._facets;
         ctx.beginPath();
-        const facets = 10;
-        for (let f = 0; f < facets; f += 1) {
-          const ang = (f / facets) * Math.PI * 2;
-          const px = b.x + Math.cos(ang) * b.coreR;
-          const py = b.y + Math.sin(ang) * b.coreR;
-          if (f === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        ctx.moveTo(facets[0].x, facets[0].y);
+        for (let f = 1; f < facets.length; f += 1) {
+          ctx.lineTo(facets[f].x, facets[f].y);
         }
         ctx.closePath();
 
-        const bodyGrad = ctx.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, b.coreR);
-        bodyGrad.addColorStop(0, '#362d3d');
-        bodyGrad.addColorStop(1, '#141118');
-        ctx.fillStyle = bodyGrad;
+        if (!b._bodyGrad) {
+          const bodyGrad = ctx.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, b.coreR);
+          bodyGrad.addColorStop(0, '#362d3d');
+          bodyGrad.addColorStop(1, '#141118');
+          b._bodyGrad = bodyGrad;
+        }
+        ctx.fillStyle = b._bodyGrad;
         ctx.fill();
 
         ctx.strokeStyle = hasError
@@ -3536,9 +3616,8 @@
       ctx.lineWidth = 1.6;
 
       // Draw two subtle curved arrows around top and bottom
-      const offsets = [-Math.PI * 0.5, Math.PI * 0.5];
-      for (let i = 0; i < offsets.length; i += 1) {
-        const mid = offsets[i];
+      for (let i = 0; i < CHEVRON_OFFSETS.length; i += 1) {
+        const mid = CHEVRON_OFFSETS[i];
         const a0 = mid - dirSign * 0.28;
         const a1 = mid + dirSign * 0.28;
 
@@ -3579,31 +3658,45 @@
           ? 'rgba(255, 52, 30, 0.42)'
           : 'rgba(255, 134, 46, 0.34)';
 
-      const tracePath = () => {
-        ctx.beginPath();
-        ctx.moveTo(this.anchors[0].x, this.anchors[0].y);
+      if (typeof Path2D === 'function') {
+        const path = new Path2D();
+        path.moveTo(this.anchors[0].x, this.anchors[0].y);
         for (let i = 1; i < this.anchors.length; i += 1) {
-          ctx.lineTo(this.anchors[i].x, this.anchors[i].y);
+          path.lineTo(this.anchors[i].x, this.anchors[i].y);
         }
-        ctx.lineTo(this.tip.x, this.tip.y);
-      };
+        path.lineTo(this.tip.x, this.tip.y);
 
-      // Outer molten glow
-      tracePath();
-      ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 8;
-      ctx.stroke();
+        ctx.strokeStyle = glowColor;
+        ctx.lineWidth = 8;
+        ctx.stroke(path);
 
-        // Core glowing thread
-        tracePath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.8;
+        ctx.stroke(path);
+
+        if (!this.reducedMotion) {
+          const dashSpeed = 48 + this.tension * 92;
+          ctx.strokeStyle = 'rgba(255, 244, 214, 0.62)';
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([10, 26]);
+          ctx.lineDashOffset = -(this.time * dashSpeed);
+          ctx.stroke(path);
+          ctx.setLineDash([]);
+        }
+      } else {
+        this._traceThreadPath(ctx);
+        ctx.strokeStyle = glowColor;
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        this._traceThreadPath(ctx);
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.8;
         ctx.stroke();
 
-        // Flowing molten current pulse moving along the filament
         if (!this.reducedMotion) {
           const dashSpeed = 48 + this.tension * 92;
-          tracePath();
+          this._traceThreadPath(ctx);
           ctx.strokeStyle = 'rgba(255, 244, 214, 0.62)';
           ctx.lineWidth = 1.3;
           ctx.setLineDash([10, 26]);
@@ -3611,8 +3704,18 @@
           ctx.stroke();
           ctx.setLineDash([]);
         }
+      }
 
       ctx.restore();
+    }
+
+    _traceThreadPath(ctx) {
+      ctx.beginPath();
+      ctx.moveTo(this.anchors[0].x, this.anchors[0].y);
+      for (let i = 1; i < this.anchors.length; i += 1) {
+        ctx.lineTo(this.anchors[i].x, this.anchors[i].y);
+      }
+      ctx.lineTo(this.tip.x, this.tip.y);
     }
 
     _drawShuttle(ctx) {
@@ -3861,6 +3964,7 @@
       };
 
       this._lastSeamTrackKey = '';
+      this._lastTelemetry = {};
       this._transitionTimer = null;
 
       this.progressData = ProgressStorage.load();
@@ -4015,65 +4119,89 @@
     }
 
     updateTelemetry(data) {
-      if (this.els.hudLevelNum) this.els.hudLevelNum.textContent = data.chamber.code;
-      if (this.els.hudLevelName) this.els.hudLevelName.textContent = data.chamber.name;
-
-      if (this.els.hudThreadValue) {
-        this.els.hudThreadValue.textContent = `${data.threadLeftM} m`;
+      const prev = this._lastTelemetry;
+      if (prev.levelCode !== data.chamber.code) {
+        prev.levelCode = data.chamber.code;
+        if (this.els.hudLevelNum) this.els.hudLevelNum.textContent = data.chamber.code;
+        if (this.els.hudLevelName) this.els.hudLevelName.textContent = data.chamber.name;
       }
-      if (this.els.hudThreadBar) {
+
+      if (prev.threadLeftM !== data.threadLeftM) {
+        prev.threadLeftM = data.threadLeftM;
+        if (this.els.hudThreadValue) this.els.hudThreadValue.textContent = `${data.threadLeftM} m`;
+      }
+      if (prev.threadPct !== data.threadPct && this.els.hudThreadBar) {
+        prev.threadPct = data.threadPct;
         this.els.hudThreadBar.style.width = `${data.threadPct}%`;
         const parent = this.els.hudThreadBar.parentElement;
         if (parent) parent.setAttribute('aria-valuenow', String(data.threadPct));
       }
-      if (this.els.hudThreadPod) {
-        this.els.hudThreadPod.dataset.spoolLevel = data.spoolLevel || 'ok';
+      const nextSpoolLevel = data.spoolLevel || 'ok';
+      if (prev.spoolLevel !== nextSpoolLevel) {
+        prev.spoolLevel = nextSpoolLevel;
+        if (this.els.hudThreadPod) this.els.hudThreadPod.dataset.spoolLevel = nextSpoolLevel;
       }
-      if (this.els.hudSpoolTag) {
-        this.els.hudSpoolTag.textContent = data.spoolLabel || 'Sufficient';
-      }
-
-      if (this.els.hudTensionValue) {
-        this.els.hudTensionValue.textContent = `${data.tensionPct}%`;
-      }
-      if (this.els.hudTensionBar) {
-        this.els.hudTensionBar.style.width = `${data.tensionPct}%`;
-        const parent = this.els.hudTensionBar.parentElement;
-        if (parent) parent.setAttribute('aria-valuenow', String(data.tensionPct));
-      }
-      if (this.els.hudTensionPod) {
-        this.els.hudTensionPod.dataset.tensionLevel = data.tensionLevel || 'normal';
-      }
-      if (this.els.hudTensionCap) {
-        this.els.hudTensionCap.style.left = `${data.maxTensionPct || 100}%`;
-      }
-      if (this.els.hudTensionTag) {
-        this.els.hudTensionTag.textContent = data.tensionLabel || 'Calm';
+      const nextSpoolLabel = data.spoolLabel || 'Sufficient';
+      if (prev.spoolLabel !== nextSpoolLabel) {
+        prev.spoolLabel = nextSpoolLabel;
+        if (this.els.hudSpoolTag) this.els.hudSpoolTag.textContent = nextSpoolLabel;
       }
 
-      if (this.els.hudProgressValue) {
-        this.els.hudProgressValue.textContent = `${data.progressPct}%`;
+      if (prev.tensionPct !== data.tensionPct) {
+        prev.tensionPct = data.tensionPct;
+        if (this.els.hudTensionValue) this.els.hudTensionValue.textContent = `${data.tensionPct}%`;
+        if (this.els.hudTensionBar) {
+          this.els.hudTensionBar.style.width = `${data.tensionPct}%`;
+          const parent = this.els.hudTensionBar.parentElement;
+          if (parent) parent.setAttribute('aria-valuenow', String(data.tensionPct));
+        }
       }
-      if (this.els.hudProgressBar) {
-        this.els.hudProgressBar.style.width = `${data.progressPct}%`;
-        const parent = this.els.hudProgressBar.parentElement;
-        if (parent) parent.setAttribute('aria-valuenow', String(data.progressPct));
+      const nextTensionLevel = data.tensionLevel || 'normal';
+      if (prev.tensionLevel !== nextTensionLevel) {
+        prev.tensionLevel = nextTensionLevel;
+        if (this.els.hudTensionPod) this.els.hudTensionPod.dataset.tensionLevel = nextTensionLevel;
+      }
+      const nextCap = data.maxTensionPct || 100;
+      if (prev.maxTensionPct !== nextCap) {
+        prev.maxTensionPct = nextCap;
+        if (this.els.hudTensionCap) this.els.hudTensionCap.style.left = `${nextCap}%`;
+      }
+      const nextTensionLabel = data.tensionLabel || 'Calm';
+      if (prev.tensionLabel !== nextTensionLabel) {
+        prev.tensionLabel = nextTensionLabel;
+        if (this.els.hudTensionTag) this.els.hudTensionTag.textContent = nextTensionLabel;
+      }
+
+      if (prev.progressPct !== data.progressPct) {
+        prev.progressPct = data.progressPct;
+        if (this.els.hudProgressValue) this.els.hudProgressValue.textContent = `${data.progressPct}%`;
+        if (this.els.hudProgressBar) {
+          this.els.hudProgressBar.style.width = `${data.progressPct}%`;
+          const parent = this.els.hudProgressBar.parentElement;
+          if (parent) parent.setAttribute('aria-valuenow', String(data.progressPct));
+        }
       }
 
       this._renderSeamTrack(data.seamState);
 
-      if (this.els.hudTimer) {
-        this.els.hudTimer.textContent = formatDuration(data.timeRemainingSec);
+      const timerText = formatDuration(data.timeRemainingSec);
+      if (prev.timerText !== timerText) {
+        prev.timerText = timerText;
+        if (this.els.hudTimer) this.els.hudTimer.textContent = timerText;
       }
-      if (this.els.hudTimerPod) {
-        this.els.hudTimerPod.dataset.timeLevel = data.timeRemainingSec <= 15 ? 'low' : 'ok';
+      const timeLevel = data.timeRemainingSec <= 15 ? 'low' : 'ok';
+      if (prev.timeLevel !== timeLevel) {
+        prev.timeLevel = timeLevel;
+        if (this.els.hudTimerPod) this.els.hudTimerPod.dataset.timeLevel = timeLevel;
       }
 
-      if (this.els.hudStatusText) {
-        this.els.hudStatusText.textContent = data.feedbackText;
+      if (prev.feedbackText !== data.feedbackText) {
+        prev.feedbackText = data.feedbackText;
+        if (this.els.hudStatusText) this.els.hudStatusText.textContent = data.feedbackText;
       }
-      if (this.els.hudHintPill) {
-        this.els.hudHintPill.dataset.feedback = data.feedbackTone;
+      if (prev.feedbackTone !== data.feedbackTone) {
+        prev.feedbackTone = data.feedbackTone;
+        if (this.els.hudHintPill) this.els.hudHintPill.dataset.feedback = data.feedbackTone;
       }
     }
 
@@ -4288,6 +4416,8 @@
       this.playingChamberId = chamber.id;
       this.overlayOrigin = 'pause';
       this.screenHistory = [];
+      this._lastTelemetry = {};
+      this._lastSeamTrackKey = '';
       this._syncChamberLabels();
       this.setState('stage');
       this._showStageTransition(chamber);
